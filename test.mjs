@@ -53,5 +53,12 @@ assert.equal(run('advise', '', []).change.length + run('advise', '', []).add.len
 assert.deepEqual(brief(run('', 'Verschiebe das Kino auf morgen 18 Uhr', plan).change), [`${MON} 18:00 Kino`]);
 assert.equal(run('', 'Verschiebe Zirkus auf morgen', plan).change.length, 0);
 assert.equal(run('', 'Was steht morgen an?', plan).add.length, 0);
+assert.match(run('', 'Was steht heute an?', plan).note, /^Heute:\n09:00 Frühstück\n20:00 Kino\nohne Zeit /);
+assert.equal(run('', 'Was steht am Freitag an?', []).note, 'Fr., 25.12. steht nichts an.');
+assert.equal(run('', 'Wann habe ich heute Zeit?', plan).note, 'Frei heute: 12:00 bis 20:00.');
+assert.match(run('', 'Was ist morgen wichtig?', plan).note, /^Wichtig: Referat \(heute\)/);
+assert.match(run('', 'Wie schaffe ich das heute?', plan).note, /^4 Einträge offen, davon 1 wichtig/);
+assert.match(run('', 'Hallo', plan).note, /^Hallo!/);
+assert.deepEqual(brief(run('', 'Wasser kaufen', []).add), [`${T} 12:15 Wasser kaufen`]); // not a question
 assert.deepEqual(run('', 'und dann', plan), { add: [], change: [], remove: [], note: '' });
 console.log('all checks passed');

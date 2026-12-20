@@ -68,6 +68,9 @@ button:active{transform:scale(.95)}
 .logo{width:38px;height:38px;border-radius:11px;background:var(--bg);color:var(--accent);display:grid;place-items:center;box-shadow:0 0 0 1px var(--line),0 8px 18px -8px color-mix(in srgb,var(--accent) 60%,transparent);animation:pop .6s var(--spring) both}
 .logo svg{width:22px;height:22px}
 .hint{margin-top:8px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--accent);font-size:14px}
+.ag.free span{color:var(--muted)}
+.say span{display:block}
+.say .me{width:max-content;max-width:85%;margin:8px 0 4px auto;padding:6px 11px;border-radius:14px 14px 4px 14px;background:var(--accent);color:var(--on)}
 .topR{display:flex;align-items:center;gap:8px}
 .calBtn{height:34px;padding:0 12px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .calBtn svg{width:15px;height:15px}
@@ -265,7 +268,7 @@ main{flex:1;padding:12px 0 18px}
   <div class="say" id="say" role="status" hidden><p id="sayTxt"></p><button type="button" id="sayX" aria-label="Antwort schließen">×</button></div>
   <div class="box" id="box">
     <label class="sr" for="q">Was steht an oder soll sich ändern?</label>
-    <input id="q" name="q" type="text" maxlength="300" placeholder="Sag Klar, was ansteht" enterkeyhint="done">
+    <input id="q" name="q" type="text" maxlength="300" placeholder="Frag Klar oder sag, was ansteht" enterkeyhint="done">
     <div class="acts">
       <button type="button" class="time" id="qtBtn" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.3 1.5"/></svg><span id="qtTxt">Uhrzeit</span></button>
       <button type="submit" class="pill" id="plus">Eintragen</button>
@@ -326,6 +329,8 @@ main{flex:1;padding:12px 0 18px}
     <div class="dow" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
     <div class="grid" id="grid"></div>
     <p class="legend" aria-hidden="true"><i class="l1"></i>offen<i class="l2"></i>wichtig<i class="l3"></i>erledigt</p>
+    <h2 class="agT" id="dayT"></h2>
+    <div class="agenda" id="hours"></div>
     <h2 class="agT">Der ganze Plan</h2>
     <div class="agenda" id="agenda"></div>
   </div>
@@ -493,7 +498,23 @@ function rules(cmd, text, known, sel, now) {
     return out;
   }
 
-  if (/\?\s*$/.test(text)) return { ...out, note: 'Fragen kann ich hier nicht beantworten. Tipp auf „Berate mich“ oder „Was ist wichtig?“.' };
+  // Questions and greetings are answered from the plan by keywords. This is not an AI.
+  const q = ' ' + text.toLowerCase().replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  if (/^ (hallo|hi|hey|moin|servus|na|guten (morgen|tag|abend))( klar)? $/.test(q)) return { ...out, note: 'Hallo! Sag mir, was ansteht, zum Beispiel „morgen 16 Uhr Training“. Oder frag mich: „Was steht morgen an?“' };
+  if (/^ (danke|dankeschön|vielen dank|ok danke)( dir| klar)? $/.test(q)) return { ...out, note: 'Gern! Sag Bescheid, wenn noch etwas ansteht.' };
+  if (/\?\s*$/.test(text) || /^ (was|wann|wie|wo|welche\w*|wieviel|hab|habe|kann|soll|ist|gibt|bin|steht) /.test(q)) {
+    const d = phrase(text.replace(/[?\s]+$/, ''), t).date || sel, dn = dayName(d, t), Dn = dn[0].toUpperCase() + dn.slice(1);
+    const on = known.filter(i => i.date === d && !i.done).sort((a, b) => (a.time || '~') < (b.time || '~') ? -1 : 1);
+    if (/ wichtig\w* /.test(q)) return rules('important', '', known, d, now);
+    if (/ (zeit|frei|freizeit|lücke|luft) /.test(q)) {
+      let at = d === t ? Math.max(Math.ceil(nowM / 15) * 15, 480) : 480;
+      const gaps = [];
+      for (const [a, b] of [...on.filter(i => i.time).map(i => [mins(i.time), mins(i.time) + (i.min || 30)]), [1320, 1320]]) { if (a - at >= 30) gaps.push(`${hm(at)} bis ${hm(a)}`); at = Math.max(at, b); }
+      return { ...out, note: gaps.length ? `Frei ${dn}: ${gaps.slice(0, 4).join(', ')}.` : `${Dn} ist zwischen 8 und 22 Uhr nichts mehr frei.` };
+    }
+    if (/ (wie|womit|tipp|tipps|rat|berate|anfangen|schaffen|stress|stressig) /.test(q)) return rules('advise', '', known, d, now);
+    return { ...out, note: on.length ? `${Dn}:\n` + on.map(i => `${i.time || 'ohne Zeit'} ${i.title.slice(0, 40)}${i.imp ? ' (wichtig)' : ''}`).join('\n') : `${Dn} steht nichts an.` };
+  }
   const mv = /^(?:verschieb\w*|verleg\w*)\s+(.+?)\s+auf\s+(.+)$/i.exec(text); // the only way to edit an entry, so it stays
   if (mv) {
     const q = mv[1].replace(/^(das|die|den|der|mein\w*)\s+/i, '').toLowerCase(), p = phrase(mv[2], t);
@@ -707,7 +728,15 @@ function context() {
     .sort((a, b) => a.date + order(a) < b.date + order(b) ? -1 : 1).slice(0, 80);
 }
 
-function plan(cmd) {
+const thread = []; // the last exchanges stay on screen, like a chat
+function chat(me, reply) {
+  thread.push([me, reply]); thread.splice(0, thread.length - 4);
+  say(' ', true);
+  $('sayTxt').replaceChildren(...thread.flatMap(([m, r]) => [m && el('span', 'me', m), el('span', '', r)]).filter(Boolean));
+  $('say').scrollTop = $('say').scrollHeight;
+}
+
+function plan(cmd, label) {
   const text = $('q').value.trim();
   cmd ||= !text && items.some(i => i.date === sel && !i.time && !i.done) ? 'slot' : '';
   if (!cmd && !text) return nudge();
@@ -724,8 +753,8 @@ function plan(cmd) {
   }
   for (const id of r.remove) if (items.some(i => i.id === id)) { items = items.filter(i => i.id !== id); hit.add(id); n[2]++; }
   if (!hit.size && !r.note) return say('Das habe ich nicht verstanden. Schreib z. B. „morgen 16 Uhr Training“.');
+  if (!cmd) $('q').value = '';
   if (hit.size) {
-    if (!cmd) $('q').value = '';
     saveLocal();
     const dates = [...hit].map(id => items.find(i => i.id === id)?.date).filter(Boolean).sort(), was = sel;
     if (dates.length && !dates.includes(sel)) sel = dates[0]; // show the day the changes landed on
@@ -733,13 +762,13 @@ function plan(cmd) {
     // the planner may move entries, so every change it makes can be taken back in one tap
     toast(['neu', 'geändert', 'gelöscht'].map((w, k) => n[k] && `${n[k]} ${w}`).filter(Boolean).join(', '), 'Rückgängig', () => { items = before; saveLocal(); render(); });
   }
-  say(r.note || 'Erledigt.', !!r.note);
+  r.note ? chat(cmd ? label : text, r.note) : say('Erledigt.');
 }
 
 // ---- sheets: the month calendar with the whole plan, and the time wheel
 const cal = $('cal'), tp = $('tp');
 const closeSheet = d => anim(d, [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 220 }).then(() => d.close());
-let calM = '', pickT = '';
+let calM = '', pickT = '', calDay = '';
 function drawCal() {
   const t = today(), y = +calM.slice(0, 4), m = +calM.slice(5, 7) - 1, info = new Map();
   for (const i of items) {
@@ -752,11 +781,19 @@ function drawCal() {
     ...Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, k) => {
       const s = calM.slice(0, 8) + pad(k + 1), o = info.get(s), b = el('button', 'cell');
       b.type = 'button'; b.dataset.d = s; b.append(el('b', '', k + 1), el('i'));
-      b.classList.toggle('on', s === sel); b.classList.toggle('today', s === t);
+      b.classList.toggle('on', s === calDay); b.classList.toggle('today', s === t);
       b.classList.toggle('has', !!o?.open); b.classList.toggle('alldone', !!o && !o.open); b.classList.toggle('imp', !!o?.imp);
       b.setAttribute('aria-label', fmt(s, { weekday: 'long', day: 'numeric', month: 'long' }) + (o ? `, ${o.any} ${o.any === 1 ? 'Eintrag' : 'Einträge'}` : ''));
       return b;
     }));
+  const dayItems = items.filter(i => i.date === calDay);
+  $('dayT').textContent = fmt(calDay, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('hours').replaceChildren(el('p', 'none', 'Tipp auf eine Uhrzeit und schreib rein, was ansteht.'), ...Array.from({ length: 17 }, (_, k) => {
+    const h = pad(k + 6), here = dayItems.filter(i => i.time.slice(0, 2) === h), b = el('button', 'ag' + (here.length ? '' : ' free'));
+    b.type = 'button'; b.dataset.d = calDay; b.dataset.h = h + ':00';
+    b.append(el('b', '', h + ':00'), el('span', '', here.map(i => i.title).join(', ') || '+'));
+    return b;
+  }));
   const up = items.filter(i => i.date >= t).sort((a, b) => a.date + order(a) < b.date + order(b) ? -1 : 1).slice(0, 80), ag = $('agenda');
   ag.replaceChildren(); let last = '';
   for (const i of up) {
@@ -783,12 +820,13 @@ const showTime = () => { $('qtTxt').textContent = pickT || 'Uhrzeit'; $('qtBtn')
 // ---- wiring
 $('add').onsubmit = e => {
   e.preventDefault();
+  if (/\?\s*$/.test($('q').value) && !pickT) return plan(); // Enter on a question asks, it does not file the question as an entry
   const it = norm({ id: newId(), title: $('q').value, date: sel, time: pickT });
   if (!it) return nudge();
   items.push(it); saveLocal(); $('q').value = pickT = ''; showTime(); hush(); render();
 };
 $('ai').onclick = () => plan(); $('slot').onclick = () => plan('slot');
-for (const b of $('chips').querySelectorAll('button')) b.onclick = () => plan(b.dataset.t);
+for (const b of $('chips').querySelectorAll('button')) b.onclick = () => plan(b.dataset.t, b.textContent);
 $('alert').onclick = () => go($('alert').dataset.d);
 const root = document.documentElement;
 const markTheme = () => { const th = ['rose', 'dark'].find(c => root.classList.contains(c)) || 'mono'; for (const b of $('swatches').children) b.setAttribute('aria-checked', b.dataset.th === th); document.querySelector('meta[name="theme-color"]').content = th === 'dark' ? '#000000' : '#ffffff'; }; // the phone's status bar follows the theme
@@ -798,15 +836,21 @@ $('swatches').onclick = e => {
   const flip = () => { root.classList.remove('rose', 'dark'); if (th !== 'mono') root.classList.add(th); markTheme(); try { localStorage.setItem('klar.theme', th); } catch {} };
   document.startViewTransition && !reduce ? document.startViewTransition(flip) : flip(); // cross-fade where the browser can
 };
-$('openCal').onclick = () => { calM = sel.slice(0, 8) + '01'; drawCal(); cal.showModal(); };
-$('calPrev').onclick = () => shift(-1); $('calNext').onclick = () => shift(1); $('calClose').onclick = () => closeSheet(cal);
-cal.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { closeSheet(cal); go(b.dataset.d); } });
+$('openCal').onclick = () => { calM = sel.slice(0, 8) + '01'; calDay = sel; drawCal(); cal.showModal(); };
+$('calPrev').onclick = () => shift(-1); $('calNext').onclick = () => shift(1); $('calClose').onclick = () => { closeSheet(cal); go(calDay); };
+cal.addEventListener('click', e => {
+  const b = e.target.closest('[data-d]'); if (!b) return;
+  if (b.classList.contains('cell')) { calDay = b.dataset.d; drawCal(); return $('dayT').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+  if (b.dataset.h == null) { closeSheet(cal); return go(b.dataset.d); }
+  cal.close(); go(b.dataset.d); // closed at once, so the keyboard may open from this very tap
+  pickT = b.dataset.h; showTime(); $('q').focus(); say(`Schreib, was um ${pickT} ansteht, und tipp auf „Eintragen“.`);
+});
 for (const d of [cal, tp]) d.addEventListener('click', e => e.target === d && closeSheet(d)); // tap outside closes
 $('qtBtn').onclick = () => { const t = pickT || `${pad((new Date().getHours() + 1) % 24)}:00`; tp.showModal(); wh.set(+t.slice(0, 2)); wm.set(+t.slice(3)); };
 $('tpOk').onclick = () => { pickT = `${pad(wh.get())}:${pad(wm.get())}`; showTime(); closeSheet(tp); };
 $('tpNone').onclick = () => { pickT = ''; showTime(); closeSheet(tp); };
 $('q').oninput = hush;
-$('sayX').onclick = () => say('');
+$('sayX').onclick = () => { thread.length = 0; say(''); };
 $('days').onclick = e => { const b = e.target.closest('.day'); if (b) go(b.dataset.d); };
 $('prev').onclick = () => go(addDays(sel, -1));
 $('next').onclick = () => go(addDays(sel, 1));
