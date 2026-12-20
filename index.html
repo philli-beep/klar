@@ -414,8 +414,9 @@ var th=L.getItem('klar.theme');if(/^(rose|blue|green|violet|sunset|dark|night)$/
         <button type="button" role="radio" data-th="night" aria-label="Nachtblau"></button>
       </div>
     </div>
-    <button type="button" class="set" id="mute" role="switch"><span>Wichtig-Meldungen</span><i class="sw"></i></button>
+    <button type="button" class="set" id="pushSw" role="switch" aria-checked="false"><span>Benachrichtigungen aufs Handy</span><i class="sw"></i></button>
     <button type="button" class="set" id="tryNote"><span>Benachrichtigung ausprobieren</span><span aria-hidden="true">›</span></button>
+    <button type="button" class="set" id="mute" role="switch"><span>Wichtig-Meldung in der App</span><i class="sw"></i></button>
     <button type="button" class="set" id="share"><span>App teilen</span><span aria-hidden="true">›</span></button>
   </div>
   <div class="card">
@@ -1092,22 +1093,54 @@ $('share').onclick = () => {
   if (navigator.share) navigator.share({ title: 'Klar', text: 'Klar, der Tagesplaner als App', url }).catch(() => {});
   else navigator.clipboard?.writeText(url).then(() => $('info').textContent = 'Link kopiert.', () => $('info').textContent = url);
 };
+// ---- notifications from the phone itself, also while the app is closed: the server sends them, this device only signs up
+const VAPID = 'BMEw5CBeQMb_NIeZMAw68E6UYAKt3z_5tkNUkGaXAvtNNf2hH-mU071fd18mjx7ga09QAlHE2_7fMAAisFvnoRg'; // the public half of the server's signing key
+const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no('unsupported'), 4000))]);
+const pushSub = async () => { try { return await (await swReady()).pushManager.getSubscription(); } catch { return null; } };
+async function pushOn() { // the phone only asks after a tap; then this device is stored for the signed-in account
+  if (!('PushManager' in window) || !('Notification' in window) || !navigator.serviceWorker) throw 'unsupported';
+  if (await Notification.requestPermission() !== 'granted') throw 'denied';
+  const reg = await swReady();
+  const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(VAPID.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
+  const j = sub.toJSON(), { error } = await sb.rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  if (error) throw 'server';
+}
+async function pushForget() { const sub = await pushSub(); if (sub) await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); return sub; } // the server stops sending to this device
+const showPush = async () => $('pushSw').setAttribute('aria-checked', 'Notification' in window && Notification.permission === 'granted' && !!(await pushSub()));
+const pushWhy = e => e === 'denied' ? 'Das Handy erlaubt Klar keine Mitteilungen. Schalte sie in den Einstellungen vom Handy unter „Mitteilungen“ wieder ein.'
+  : e === 'unsupported' ? 'Das geht nur, wenn Klar auf dem Home-Bildschirm liegt. Öffne die App von dort.' : 'Das hat nicht geklappt. Bist du online?';
+$('pushSw').onclick = async () => {
+  const on = $('pushSw').getAttribute('aria-checked') !== 'true';
+  try {
+    if (on) await pushOn(); else await (await pushForget())?.unsubscribe();
+    $('info').textContent = on ? 'Benachrichtigungen sind an. Sie kommen am Abend vor wichtigen Einträgen und bei Post von Freunden.' : 'Benachrichtigungen sind aus.';
+  } catch (e) { $('info').textContent = pushWhy(e); }
+  showPush();
+};
 let pushT;
 $('push').onclick = () => { $('push').hidden = true; };
-$('tryNote').onclick = async () => { // what the reminder on the day before an important entry looks like
-  const body = 'Morgen wichtig: Mathe Klausur, 08:00';
+$('tryNote').onclick = async () => { // the reminder of the evening before, sent by the server a few seconds later
   try {
-    if (!('Notification' in window) || await Notification.requestPermission() !== 'granted') throw 0; // the phone only asks after a tap
-    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(no, 3000))]);
-    await reg.showNotification('Klar', { body, icon: 'icon-192.png', tag: 'klar-probe' });
-    $('info').textContent = 'Die Benachrichtigung ist raus. Sie erscheint oben am Bildschirm oder in der Mitteilungszentrale.';
-  } catch { // not allowed or not possible here: show it inside the app instead
-    $('pushTxt').textContent = body; $('push').hidden = false;
+    await pushOn(); showPush();
+    $('info').textContent = 'Sie kommt in 8 Sekunden. Geh jetzt aus der App raus, dann erscheint sie oben am Bildschirm.';
+    const { data, error } = await sb.functions.invoke('push', { body: { action: 'test' } });
+    if (error || !data?.sent) throw 'server';
+  } catch (e) { // not possible here: show inside the app what it looks like, and say why
+    $('pushTxt').textContent = 'Morgen wichtig: Mathe Klausur, 08:00'; $('push').hidden = false;
     clearTimeout(pushT); pushT = setTimeout(() => { $('push').hidden = true; }, 6000);
-    $('info').textContent = 'So sieht die Meldung aus. Echte Mitteilungen vom Handy gehen nur, wenn die App auf dem Home-Bildschirm liegt und du sie erlaubst.';
+    $('info').textContent = 'So sieht sie aus. ' + pushWhy(e);
   }
 };
-document.addEventListener('visibilitychange', () => document.hidden || (render(), refresh())); // time moved on while away, and so may the account
+
+// ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
+const BUILD = 'a26b77f9df';
+let checked = Date.now();
+async function update() {
+  if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
+  checked = Date.now();
+  try { const m = /const BUILD = '(\w+)'/.exec(await (await fetch('./', { cache: 'no-store' })).text()); if (m && m[1] !== BUILD) location.reload(); } catch {}
+}
+document.addEventListener('visibilitychange', () => document.hidden || (render(), refresh(), update())); // time moved on while away, and so may the account and the app itself
 setInterval(() => document.hidden || render(), 30000); // so heads-ups and check-ins appear while the app stays open
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // offline start; the app works without it
 // ---- account: sign in or register with e-mail and password
@@ -1141,6 +1174,7 @@ function signedIn(user) {
   uid = user.id; loadCache(); sel = today(); stripStart = '';
   $('auth').hidden = true; $('accName').textContent = user.user_metadata?.name || ''; $('accMail').textContent = user.email;
   tab('plan'); render('init'); refresh();
+  pushSub().then(s => s && pushOn()).catch(() => {}).then(showPush); // a device that allowed notifications now belongs to this account
 }
 function signedOut() {
   uid = ''; items = []; friends = []; invites = []; shadow.clear(); trash.clear();
@@ -1148,7 +1182,7 @@ function signedOut() {
   $('auth').hidden = false; authMode(false); render('init'); drawFriends();
 }
 const refresh = async () => { if (uid && !document.hidden) { await pull(); push(); loadSocial(); } }; // the server's changes first, then mine
-$('logout').onclick = () => sb.auth.signOut({ scope: 'local' }); // this device only; the computer stays signed in
+$('logout').onclick = async () => { await pushForget().catch(() => {}); sb.auth.signOut({ scope: 'local' }); }; // this device only; it also stops getting this account's notifications
 sb.auth.onAuthStateChange((_, session) => setTimeout(() => { // not inside the callback: the library is still busy there
   if (session && session.user.id !== uid) signedIn(session.user); else if (!session && (uid || $('auth').hidden)) signedOut();
 }));
