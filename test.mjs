@@ -44,6 +44,10 @@ assert.deepEqual(brief(run('replan', '', plan).change), [`${T} 12:15 Referat`, `
 assert.deepEqual(brief(run('tomorrow', '', plan).change).map(s => s.slice(0, 10)), [MON, MON, MON, MON]);
 assert.match(run('important', '', plan).note, /^Wichtig: Referat \(heute\)\.$/);
 assert.equal(run('slot', '', plan, '2026-12-19').change.length, 0);
+assert.equal(run('advise', '', plan).note, '4 Einträge offen, davon 1 wichtig.\nAm wichtigsten: „Referat“. Halt dir dafür Zeit frei.\nLos geht es um 09:00 mit „Frühstück“.\n2 Einträge ohne Uhrzeit: Tipp auf „Planen“, dann bekommen sie einen Platz.');
+const clash = [{ ...plan[2], time: '19:30', min: 60 }, plan[3]];
+assert.match(run('advise', '', clash).note, /„Frühstück“ \(19:30\) und „Kino“ \(20:00\) überschneiden sich/);
+assert.equal(run('advise', '', []).change.length + run('advise', '', []).add.length, 0);
 
 // moving by text, questions, nonsense
 assert.deepEqual(brief(run('', 'Verschiebe das Kino auf morgen 18 Uhr', plan).change), [`${MON} 18:00 Kino`]);
