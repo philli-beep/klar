@@ -67,7 +67,6 @@ button:active{transform:scale(.95)}
 .brand{display:flex;align-items:center;gap:10px;font:800 21px/1 var(--display);letter-spacing:-.01em}
 .logo{width:38px;height:38px;border-radius:11px;background:var(--bg);color:var(--accent);display:grid;place-items:center;box-shadow:0 0 0 1px var(--line),0 8px 18px -8px color-mix(in srgb,var(--accent) 60%,transparent);animation:pop .6s var(--spring) both}
 .logo svg{width:22px;height:22px}
-.hint{margin-top:8px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--accent);font-size:14px}
 .ag.free span{color:var(--muted)}
 .say span{display:block}
 .say .me{width:max-content;max-width:85%;margin:8px 0 4px auto;padding:6px 11px;border-radius:14px 14px 4px 14px;background:var(--accent);color:var(--on)}
@@ -96,7 +95,6 @@ button:active{transform:scale(.95)}
     <button type="button" class="calBtn" id="openCal"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="3"/><path d="M2 7h12M5.5 1.6v2.6M10.5 1.6v2.6"/></svg>Kalender</button>
   </div>
 </header>
-<p class="hint" id="hint" hidden>Als App aufs Handy: im Browser auf Teilen oder das Menü tippen, dann „Zum Home-Bildschirm“.</p>
 
 <style>
 .alert{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:11px 14px;border-radius:18px;background:var(--accent);color:var(--on);font-size:15px;font-weight:600;text-align:left;box-shadow:0 12px 24px -14px var(--accent);animation:askIn .5s var(--spring) both}
@@ -872,7 +870,6 @@ let muted = false; try { muted = localStorage.getItem('klar.alerts') === 'off'; 
 const showMute = () => { $('mute').textContent = 'Wichtig-Meldungen: ' + (muted ? 'aus' : 'an'); $('mute').setAttribute('aria-pressed', !muted); };
 $('mute').onclick = () => { muted = !muted; try { localStorage.setItem('klar.alerts', muted ? 'off' : 'on'); } catch {} showMute(); render(); };
 showMute();
-$('hint').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches; // only in the browser, not once installed
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // offline start; the app works without it
 render('init');
 </script>
