@@ -21,6 +21,11 @@
   --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);--on:#fff;--bar:#1d1d1f;--today:#ff3b30;--tabs:calc(58px + env(safe-area-inset-bottom));color-scheme:light}
 :root.rose{--surface:#f8f5f6;--muted:#746d72;--accent:#d43469;--soft:#fdeef3;--bar:#d43469}
+:root.blue{--surface:#f3f6fb;--muted:#667085;--accent:#0a6cff;--soft:#e6f0ff;--bar:#0a6cff}
+:root.green{--surface:#f3f8f4;--muted:#66796c;--accent:#17803f;--soft:#e2f4e8;--bar:#17803f}
+:root.violet{--surface:#f6f4fb;--muted:#6f6a85;--accent:#7a4dff;--soft:#eee8ff;--bar:#7a4dff}
+:root.sunset{--surface:#fbf5f1;--muted:#80706a;--accent:#d9480f;--soft:#ffe8dd;--bar:#d9480f}
+:root.night{--bg:#0b1020;--surface:#151b30;--ink:#eef1ff;--muted:#9aa3c7;--accent:#8ab4ff;--soft:#1f2947;--on:#0b1020;--bar:#0b1020;color-scheme:dark}
 :root.dark{--bg:#000;--surface:#1c1c1e;--ink:#f5f5f7;--muted:#9a9aa1;--accent:#ececf0;--soft:#2c2c2e;--on:#000;--bar:#000000;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
@@ -62,6 +67,12 @@ button:active{transform:scale(.96)}
 .tabs [aria-selected="true"]{color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(var(--tabs) + 128px);z-index:8;translate:-50% 0;width:max-content;max-width:calc(100% - 32px);display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:20px;background:var(--ink);color:var(--bg);font-size:14px;overflow-wrap:anywhere;animation:rise .35s var(--spring) both}
 .toast button{flex:none;font-weight:700;color:var(--soft)}
+.push{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:22;max-width:504px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:22px;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);box-shadow:0 12px 30px -12px rgba(0,0,0,.4),0 0 0 1px var(--line);text-align:left;animation:pushIn .5s var(--spring)}
+.push img{flex:none;width:38px;height:38px;border-radius:9px}
+.push span{flex:1;min-width:0;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.push b{display:block}
+.push small{align-self:flex-start;font-size:12px;color:var(--muted)}
+@keyframes pushIn{from{transform:translateY(-150%)}}
 
 /* Plan */
 .alert{display:flex;align-items:center;gap:10px;width:100%;margin-top:14px;padding:11px 14px;border-radius:18px;background:var(--accent);color:var(--on);font-size:15px;font-weight:600;text-align:left;animation:askIn .5s var(--spring) both}
@@ -207,7 +218,14 @@ main{flex:1;padding:12px 0 18px}
 .swatches [aria-checked="true"]::before{transform:scale(1.05);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
 [data-th="mono"]{--c:linear-gradient(135deg,#fff 50%,#1d1d1f 50%)}
 [data-th="rose"]{--c:#d43469}
+[data-th="blue"]{--c:#0a6cff}
+[data-th="green"]{--c:#17803f}
+[data-th="violet"]{--c:#7a4dff}
+[data-th="sunset"]{--c:#d9480f}
 [data-th="dark"]{--c:#000}
+[data-th="night"]{--c:linear-gradient(135deg,#0b1020 50%,#8ab4ff 50%)}
+.set.wrap{flex-wrap:wrap}
+.set.wrap .swatches{flex-wrap:wrap;margin:0 -6px}
 
 /* account and friends */
 .auth{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 24px) 24px 24px;background:var(--bg);overflow-y:auto}
@@ -259,7 +277,7 @@ main{flex:1;padding:12px 0 18px}
 if(L.getItem('klar.reset')!=='1'){ // one fresh start for every installed copy: old local entries, look and sign-in go, accounts on the server stay
   for(var k of Object.keys(L))if(k==='klar.items.v1'||k==='klar.theme'||k==='klar.alerts'||/^sb-.*-auth-token$/.test(k))L.removeItem(k);
   L.setItem('klar.reset','1')}
-var th=L.getItem('klar.theme');if(th==='rose'||th==='dark')document.documentElement.classList.add(th)}catch{}</script>
+var th=L.getItem('klar.theme');if(/^(rose|blue|green|violet|sunset|dark|night)$/.test(th))document.documentElement.classList.add(th)}catch{}</script>
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -268,6 +286,7 @@ var th=L.getItem('klar.theme');if(th==='rose'||th==='dark')document.documentElem
 </div>
 <canvas id="fx" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9"></canvas>
 <div class="toast" id="toast" role="status" hidden></div>
+<button type="button" class="push" id="push" hidden><img src="icon-192.png" alt=""><span><b>Klar</b><span id="pushTxt"></span></span><small>jetzt</small></button>
 <section class="auth" id="auth" aria-label="Anmelden" hidden>
   <form id="authForm">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4.5"/><path d="M3 10.5h18M8 3v4M16 3v4M8.6 15.6l2.3 2.3 4.5-4.7"/></svg>
@@ -383,14 +402,20 @@ var th=L.getItem('klar.theme');if(th==='rose'||th==='dark')document.documentElem
 <section class="view" id="v-more" aria-label="Einstellungen" hidden>
   <h1 class="h1">Einstellungen</h1>
   <div class="card">
-    <div class="set"><span>Farbe</span>
+    <div class="set wrap"><span>Farbe</span>
       <div class="swatches" id="swatches" role="radiogroup" aria-label="Farbe">
         <button type="button" role="radio" data-th="mono" aria-label="Weiß, Grau und Schwarz"></button>
-        <button type="button" role="radio" data-th="rose" aria-label="Weiß und Pink"></button>
+        <button type="button" role="radio" data-th="rose" aria-label="Pink"></button>
+        <button type="button" role="radio" data-th="blue" aria-label="Blau"></button>
+        <button type="button" role="radio" data-th="green" aria-label="Grün"></button>
+        <button type="button" role="radio" data-th="violet" aria-label="Lila"></button>
+        <button type="button" role="radio" data-th="sunset" aria-label="Orange"></button>
         <button type="button" role="radio" data-th="dark" aria-label="Schwarz"></button>
+        <button type="button" role="radio" data-th="night" aria-label="Nachtblau"></button>
       </div>
     </div>
     <button type="button" class="set" id="mute" role="switch"><span>Wichtig-Meldungen</span><i class="sw"></i></button>
+    <button type="button" class="set" id="tryNote"><span>Benachrichtigung ausprobieren</span><span aria-hidden="true">›</span></button>
     <button type="button" class="set" id="share"><span>App teilen</span><span aria-hidden="true">›</span></button>
   </div>
   <div class="card">
@@ -1049,15 +1074,15 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') go(addDays(sel, -1)); else if (e.key === 'ArrowRight') go(addDays(sel, 1));
 });
 
-const root = document.documentElement;
+const root = document.documentElement, THEMES = ['rose', 'blue', 'green', 'violet', 'sunset', 'dark', 'night'];
 const markTheme = () => { // the strip behind the phone's status bar follows the theme
-  const th = ['rose', 'dark'].find(c => root.classList.contains(c)) || 'mono';
+  const th = THEMES.find(c => root.classList.contains(c)) || 'mono';
   for (const b of $('swatches').children) b.setAttribute('aria-checked', b.dataset.th === th);
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bar').trim();
 };
 $('swatches').onclick = e => {
   const th = e.target.dataset.th; if (!th) return;
-  const flip = () => { root.classList.remove('rose', 'dark'); if (th !== 'mono') root.classList.add(th); markTheme(); store.set('klar.theme', th); };
+  const flip = () => { root.classList.remove(...THEMES); if (th !== 'mono') root.classList.add(th); markTheme(); store.set('klar.theme', th); };
   document.startViewTransition && !reduce ? document.startViewTransition(flip) : flip(); // cross-fade where the browser can
 };
 const showMute = () => $('mute').setAttribute('aria-checked', !muted);
@@ -1066,6 +1091,21 @@ $('share').onclick = () => {
   const url = location.origin + location.pathname;
   if (navigator.share) navigator.share({ title: 'Klar', text: 'Klar, der Tagesplaner als App', url }).catch(() => {});
   else navigator.clipboard?.writeText(url).then(() => $('info').textContent = 'Link kopiert.', () => $('info').textContent = url);
+};
+let pushT;
+$('push').onclick = () => { $('push').hidden = true; };
+$('tryNote').onclick = async () => { // what the reminder on the day before an important entry looks like
+  const body = 'Morgen wichtig: Mathe Klausur, 08:00';
+  try {
+    if (!('Notification' in window) || await Notification.requestPermission() !== 'granted') throw 0; // the phone only asks after a tap
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(no, 3000))]);
+    await reg.showNotification('Klar', { body, icon: 'icon-192.png', tag: 'klar-probe' });
+    $('info').textContent = 'Die Benachrichtigung ist raus. Sie erscheint oben am Bildschirm oder in der Mitteilungszentrale.';
+  } catch { // not allowed or not possible here: show it inside the app instead
+    $('pushTxt').textContent = body; $('push').hidden = false;
+    clearTimeout(pushT); pushT = setTimeout(() => { $('push').hidden = true; }, 6000);
+    $('info').textContent = 'So sieht die Meldung aus. Echte Mitteilungen vom Handy gehen nur, wenn die App auf dem Home-Bildschirm liegt und du sie erlaubst.';
+  }
 };
 document.addEventListener('visibilitychange', () => document.hidden || (render(), refresh())); // time moved on while away, and so may the account
 setInterval(() => document.hidden || render(), 30000); // so heads-ups and check-ins appear while the app stays open
