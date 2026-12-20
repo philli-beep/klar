@@ -255,7 +255,11 @@ main{flex:1;padding:12px 0 18px}
 .wheel div.cur{color:var(--ink);transform:scale(1.12)}
 .wheels>span{position:relative}
 </style>
-<script>try{var th=localStorage.getItem('klar.theme');if(th==='rose'||th==='dark')document.documentElement.classList.add(th)}catch{}</script>
+<script>try{var L=localStorage;
+if(L.getItem('klar.reset')!=='1'){ // one fresh start for every installed copy: old local entries, look and sign-in go, accounts on the server stay
+  for(var k of Object.keys(L))if(k==='klar.items.v1'||k==='klar.theme'||k==='klar.alerts'||/^sb-.*-auth-token$/.test(k))L.removeItem(k);
+  L.setItem('klar.reset','1')}
+var th=L.getItem('klar.theme');if(th==='rose'||th==='dark')document.documentElement.classList.add(th)}catch{}</script>
 </head>
 <body>
 <div id="splash" aria-hidden="true">
