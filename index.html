@@ -209,6 +209,33 @@ main{flex:1;padding:12px 0 18px}
 [data-th="rose"]{--c:#d43469}
 [data-th="dark"]{--c:#000}
 
+/* account and friends */
+.auth{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 24px) 24px 24px;background:var(--bg);overflow-y:auto}
+.auth form{width:100%;max-width:360px;display:grid;gap:12px}
+.auth svg{width:72px;height:72px;margin:0 auto;color:var(--accent)}
+.auth h1{font:800 34px/1 var(--display);text-align:center}
+.auth .sub{margin-bottom:8px;text-align:center;color:var(--muted)}
+.auth .pill{height:50px;font-size:17px}
+#aMsg{min-height:40px;font-size:14px;color:var(--muted);text-align:center}
+.seg{display:flex;padding:3px;border-radius:12px;background:var(--surface)}
+.seg button{flex:1;height:36px;border-radius:9px;font-size:15px;font-weight:600;color:var(--muted)}
+.seg [aria-selected="true"]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.field{width:100%;height:50px;padding:0 16px;border:0;border-radius:14px;outline:0;background:var(--surface);font-size:17px}
+.field:focus{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ink) 28%,transparent)}
+.field::placeholder{color:var(--muted)}
+.sec{margin:6px 0 8px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.note{margin-bottom:10px;padding:14px 16px;border-radius:18px;background:var(--surface)}
+.note small{display:block;font-size:14px;color:var(--muted)}
+.set small{font-size:14px;color:var(--muted)}
+.set input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px;text-align:right}
+.set input::placeholder{color:var(--muted)}
+.card+.card,.card+.none{margin-top:12px}
+.addF{display:flex;gap:8px;margin-top:14px}
+.addF .field{flex:1;min-width:0;height:44px;font-size:16px}
+.addF .pill{height:44px}
+.tabs button{position:relative}
+.badge{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--today);color:#fff;font-size:11px;line-height:17px}
+
 /* sheets */
 .sheet{width:100%;max-width:520px;max-height:88%;margin:auto auto 0;padding:0;border:0;border-radius:28px 28px 0 0;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 -20px 60px -20px rgba(29,29,31,.35);overscroll-behavior:contain}
 .sheet[open]{animation:sheetIn .45s var(--ease)}
@@ -237,6 +264,22 @@ main{flex:1;padding:12px 0 18px}
 </div>
 <canvas id="fx" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9"></canvas>
 <div class="toast" id="toast" role="status" hidden></div>
+<section class="auth" id="auth" aria-label="Anmelden" hidden>
+  <form id="authForm">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4.5"/><path d="M3 10.5h18M8 3v4M16 3v4M8.6 15.6l2.3 2.3 4.5-4.7"/></svg>
+    <h1>Klar</h1>
+    <p class="sub">Dein Plan, auf jedem Gerät.</p>
+    <div class="seg"><button type="button" id="segIn" aria-selected="true">Anmelden</button><button type="button" id="segUp" aria-selected="false">Registrieren</button></div>
+    <label class="sr" for="aName">Dein Name</label>
+    <input class="field" id="aName" name="name" autocomplete="name" placeholder="Dein Name" maxlength="40" hidden>
+    <label class="sr" for="aMail">E-Mail</label>
+    <input class="field" id="aMail" name="email" type="email" autocomplete="email" placeholder="E-Mail" required>
+    <label class="sr" for="aPass">Passwort</label>
+    <input class="field" id="aPass" name="password" type="password" autocomplete="current-password" placeholder="Passwort" required>
+    <button type="submit" class="pill primary" id="aGo">Anmelden</button>
+    <p id="aMsg" role="alert"></p>
+  </form>
+</section>
 
 <div class="app">
 <section class="view" id="v-plan" aria-label="Plan">
@@ -320,6 +363,19 @@ main{flex:1;padding:12px 0 18px}
   </div>
 </section>
 
+<section class="view" id="v-friends" aria-label="Freunde" hidden>
+  <h1 class="h1">Freunde</h1>
+  <div id="inbox"></div>
+  <div class="card" id="frList" hidden></div>
+  <p class="none" id="frNone">Noch keine Freunde. Füg jemanden mit der E-Mail-Adresse hinzu, mit der er oder sie bei Klar angemeldet ist.</p>
+  <form class="addF" id="addF" autocomplete="off">
+    <label class="sr" for="addMail">E-Mail von einem Freund</label>
+    <input class="field" id="addMail" type="email" placeholder="E-Mail von einem Freund" required>
+    <button type="submit" class="pill primary">Hinzufügen</button>
+  </form>
+  <p class="none" id="addMsg" role="status"></p>
+</section>
+
 <section class="view" id="v-more" aria-label="Einstellungen" hidden>
   <h1 class="h1">Einstellungen</h1>
   <div class="card">
@@ -333,7 +389,11 @@ main{flex:1;padding:12px 0 18px}
     <button type="button" class="set" id="mute" role="switch"><span>Wichtig-Meldungen</span><i class="sw"></i></button>
     <button type="button" class="set" id="share"><span>App teilen</span><span aria-hidden="true">›</span></button>
   </div>
-  <p class="none" id="info">Deine Einträge liegen nur auf diesem Gerät.</p>
+  <div class="card">
+    <div class="set"><span id="accName"></span><small id="accMail"></small></div>
+    <button type="button" class="set danger" id="logout"><span>Abmelden</span></button>
+  </div>
+  <p class="none" id="info">Deine Einträge liegen in deinem Konto. Am Computer öffnest du philli-beep.github.io/klar und meldest dich mit derselben E-Mail an.</p>
 </section>
 </div>
 
@@ -341,7 +401,8 @@ main{flex:1;padding:12px 0 18px}
   <button type="button" role="tab" data-v="plan" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Plan</button>
   <button type="button" role="tab" data-v="cal" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Kalender</button>
   <button type="button" role="tab" data-v="klar" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.500 3.500V17H6.500A2.500 2.500 0 0 1 4 14.500z"/></svg>Klar</button>
-  <button type="button" role="tab" data-v="more" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>Einstellungen</button>
+  <button type="button" role="tab" data-v="friends" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19.500c.6-3.400 3.200-5.500 6.500-5.500s5.900 2.100 6.500 5.500"/><path d="M15.500 5.300a3.500 3.500 0 0 1 0 6.400M18 14.500c1.900.8 3.200 2.600 3.500 5"/></svg>Freunde<span class="badge" id="badge" hidden></span></button>
+  <button type="button" role="tab" data-v="more" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>Mehr</button>
 </div></nav>
 
 <dialog class="sheet" id="act" aria-labelledby="actT">
@@ -353,6 +414,26 @@ main{flex:1;padding:12px 0 18px}
       <button type="button" class="set" id="actNext"><span>Auf den nächsten Tag</span><span aria-hidden="true">›</span></button>
       <button type="button" class="set danger" id="actDel"><span>Löschen</span></button>
     </div>
+  </div>
+</dialog>
+<dialog class="sheet" id="fr" aria-labelledby="frT">
+  <div class="sheetIn">
+    <div class="sheetTop"><h2 id="frT"></h2><button type="button" class="pill" id="frClose">Fertig</button></div>
+    <p class="none" id="frMail"></p>
+    <div id="frOn">
+      <form class="card" id="frForm">
+        <div class="set"><label for="frWhat">Vorschlag</label><input id="frWhat" maxlength="60" placeholder="Was wollt ihr machen?" required></div>
+        <div class="set"><label for="frDate">Tag</label><input type="date" id="frDate" required></div>
+        <div class="set"><label for="frTime">Uhrzeit</label><input type="time" id="frTime"></div>
+        <button type="submit" class="set" id="frSend"><b>Vorschlag schicken</b><span aria-hidden="true">›</span></button>
+      </form>
+      <p class="none" id="frSent" role="status"></p>
+      <div class="card"><div class="set"><label for="frDay">Freie Zeiten am</label><input type="date" id="frDay"></div></div>
+      <p class="none" id="frFree" role="status"></p>
+      <div class="card"><button type="button" class="set" id="frShare" role="switch"><span>Meine freien Zeiten zeigen</span><i class="sw"></i></button></div>
+      <p class="none">Nur wann du frei hast. Was du vorhast, sieht niemand.</p>
+    </div>
+    <div class="card"><button type="button" class="set danger" id="frDel"><span>Freund entfernen</span></button></div>
   </div>
 </dialog>
 <dialog class="sheet" id="tp" aria-labelledby="tpT">
@@ -370,6 +451,7 @@ main{flex:1;padding:12px 0 18px}
   </div>
 </dialog>
 
+<script src="supabase.js"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const pad = n => String(n).padStart(2, '0');
@@ -584,12 +666,73 @@ const newId = () => Date.now().toString(36) + pad(seq++ % 100) + Math.random().t
 const CHECK = '<span><svg viewBox="0 0 16 16" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></span>';
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
-// ---- state: kept on this device only
-const KEY = 'klar.items.v1';
+// ---- state: the signed-in account's entries, kept on this device and in step with the server
+const API = 'https://zgddmflbepmcxsqqgubi.supabase.co', PUB = 'sb_publishable_6ljx0ZiwL5-_6ACWf-DPQQ_1V6260x2'; // the publishable key is meant to ship in the app
+const sb = supabase.createClient(API, PUB);
 let items = [], sel = today(), stripStart = '', pickT = '', calM = '', calDay = '', editing = '', muted = store.get('klar.alerts') === 'off';
-try { items = JSON.parse(store.get(KEY) || '[]').map(o => norm(o)).filter(it => it?.id); } catch {}
-const save = () => store.set(KEY, JSON.stringify(items));
+let uid = '', since = '', pushing = false, again = false;
+const shadow = new Map(), trash = new Set(); // what was last saved per entry, and deleted ids the server has not heard of yet
+const core = ({ dirty, ...c }) => JSON.stringify(c);
 const find = id => items.find(i => i.id === id);
+const persist = () => uid && store.set('klar.items.' + uid, JSON.stringify({ items, trash: [...trash], since }));
+
+function loadCache() {
+  items = []; shadow.clear(); trash.clear(); since = '1970-01-01T00:00:00+00:00';
+  try {
+    const c = JSON.parse(store.get('klar.items.' + uid) || '{}');
+    for (const o of c.items || []) { const it = norm(o); if (!it?.id) continue; if (o.dirty) it.dirty = true; items.push(it); shadow.set(it.id, core(it)); }
+    for (const id of c.trash || []) trash.add(id);
+    if (typeof c.since === 'string') since = c.since;
+  } catch {}
+}
+// Every change in the app ends here: whatever differs from the last save is marked for the server.
+function save() {
+  for (const it of items) { trash.delete(it.id); if (shadow.get(it.id) !== core(it)) { it.dirty = true; shadow.set(it.id, core(it)); } }
+  for (const id of [...shadow.keys()]) if (!find(id)) { shadow.delete(id); trash.add(id); }
+  persist(); push();
+}
+async function push() {
+  if (!uid) return;
+  if (pushing) { again = true; return; }
+  pushing = true;
+  try {
+    const out = items.filter(i => i.dirty), sent = new Map(out.map(i => [i.id, core(i)])), gone = [...trash];
+    if (out.length) {
+      const { error } = await sb.from('items').upsert(out.map(({ dirty, ...c }) => ({ ...c, user_id: uid, deleted: false })), { onConflict: 'user_id,id' });
+      if (error) throw error;
+      for (const i of items) if (i.dirty && sent.get(i.id) === core(i)) delete i.dirty; // changed again meanwhile: stays marked
+    }
+    if (gone.length) {
+      const { error } = await sb.from('items').update({ deleted: true }).in('id', gone);
+      if (error) throw error;
+      for (const id of gone) trash.delete(id);
+    }
+    if (out.length || gone.length) persist();
+  } catch {} // offline or refused: it stays marked and goes out with the next change, or when the app comes back to the front
+  pushing = false;
+  if (again) { again = false; push(); }
+}
+async function pull() {
+  const who = uid;
+  if (!who) return;
+  let changed = false, from = new Date(Date.parse(since) - 10000).toISOString(); // a little overlap, in case two changes landed out of order
+  for (;;) {
+    const { data, error } = await sb.from('items').select('id,title,date,time,min,done,imp,deleted,updated_at').gt('updated_at', from).order('updated_at').limit(500);
+    if (error || who !== uid) return;
+    for (const r of data) {
+      if (r.updated_at > since) since = r.updated_at;
+      const mine = find(r.id), it = r.deleted ? null : norm(r);
+      if (mine?.dirty || trash.has(r.id)) continue; // my own newer change wins and goes out with the next push
+      if (it ? mine && core(mine) === core(it) : !mine) continue;
+      items = items.filter(i => i.id !== r.id);
+      if (it) { items.push(it); shadow.set(it.id, core(it)); } else shadow.delete(r.id);
+      changed = true;
+    }
+    if (data.length < 500) break;
+    from = since;
+  }
+  persist(); if (changed) render();
+}
 
 // ---- Plan: the selected day
 function row(it) {
@@ -740,7 +883,7 @@ function context() {
 }
 const ask = (cmd, text) => { const known = context(); return cleanReply(rules(cmd, text, known, sel, new Date()), known); };
 const isNew = a => !items.some(i => i.date === a.date && i.time === a.time && i.title.toLowerCase() === a.title.toLowerCase());
-const differs = c => { const i = find(c.id); return i && JSON.stringify(i) !== JSON.stringify(c); };
+const differs = c => { const i = find(c.id); return i && core(i) !== core(c); };
 // What a planner result would do, one line each, so Klar can ask before doing it.
 function preview(r) {
   const t = today(), at = i => `${dayName(i.date, t)} ${i.time || 'ohne Zeit'}`;
@@ -830,6 +973,7 @@ function tab(name) {
   for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'v-' + name;
   for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.v === name);
   if (name === 'cal') { calM = sel.slice(0, 8) + '01'; calDay = sel; drawCal(); }
+  if (name === 'friends') loadSocial();
   scrollTo(0, name === 'klar' ? document.body.scrollHeight : 0);
 }
 
@@ -895,7 +1039,7 @@ $('actImp').onclick = () => { const it = find(editing); if (!it) return; it.imp 
 $('actTime').onclick = () => { const it = find(editing); act.close(); if (it) openTime(it.time); };
 $('actNext').onclick = () => { const it = find(editing); editing = ''; closeSheet(act); if (it) { it.date = addDays(it.date, 1); save(); render(); } };
 $('actDel').onclick = () => { const id = editing; editing = ''; closeSheet(act); remove(id); };
-for (const d of [act, tp]) d.addEventListener('click', e => { if (e.target === d) { editing = ''; closeSheet(d); } }); // tap outside closes
+for (const d of [act, tp, $('fr')]) d.addEventListener('click', e => { if (e.target === d) { editing = openFriend = ''; closeSheet(d); } }); // tap outside closes
 addEventListener('keydown', e => {
   if ($('v-plan').hidden || act.open || tp.open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'ArrowLeft') go(addDays(sel, -1)); else if (e.key === 'ArrowRight') go(addDays(sel, 1));
@@ -919,9 +1063,148 @@ $('share').onclick = () => {
   if (navigator.share) navigator.share({ title: 'Klar', text: 'Klar, der Tagesplaner als App', url }).catch(() => {});
   else navigator.clipboard?.writeText(url).then(() => $('info').textContent = 'Link kopiert.', () => $('info').textContent = url);
 };
-document.addEventListener('visibilitychange', () => document.hidden || render()); // time moved on while away
+document.addEventListener('visibilitychange', () => document.hidden || (render(), refresh())); // time moved on while away, and so may the account
 setInterval(() => document.hidden || render(), 30000); // so heads-ups and check-ins appear while the app stays open
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // offline start; the app works without it
+// ---- account: sign in or register with e-mail and password
+let signUp = false;
+const authMsg = t => { $('aMsg').textContent = t; };
+function authMode(up) {
+  signUp = up; $('aName').hidden = !up;
+  $('segIn').setAttribute('aria-selected', !up); $('segUp').setAttribute('aria-selected', up);
+  $('aGo').textContent = up ? 'Konto anlegen' : 'Anmelden'; $('aPass').autocomplete = up ? 'new-password' : 'current-password';
+  authMsg(up ? 'Mindestens 8 Zeichen. Merk dir das Passwort gut, es lässt sich nicht per Mail zurücksetzen.' : '');
+}
+$('segIn').onclick = () => authMode(false); $('segUp').onclick = () => authMode(true);
+$('authForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('aName').value.trim(), email = $('aMail').value.trim().toLowerCase(), password = $('aPass').value;
+  if (signUp && !name) return authMsg('Schreib deinen Namen dazu.');
+  if (password.length < 8) return authMsg('Das Passwort braucht mindestens 8 Zeichen.');
+  $('aGo').disabled = true; authMsg('Einen Moment …');
+  try {
+    if (signUp) { // accounts are made by the server's sign-up function, which checks the input again
+      const r = await fetch(API + '/functions/v1/signup', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PUB }, body: JSON.stringify({ name, email, password }) });
+      if (!r.ok) throw ({ exists: 'Mit dieser E-Mail gibt es schon ein Konto. Tipp oben auf „Anmelden“.', invalid: 'Prüf die E-Mail-Adresse.', weak_password: 'Das Passwort braucht 8 bis 72 Zeichen.', busy: 'Gerade melden sich zu viele an. Versuch es in einer Stunde nochmal.' })[(await r.json().catch(() => ({}))).error] || 'Das hat nicht geklappt. Versuch es nochmal.';
+    }
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw /invalid login/i.test(error.message) ? 'E-Mail oder Passwort stimmt nicht.' : 'Anmelden hat nicht geklappt. Bist du online?';
+    $('aPass').value = ''; authMsg('');
+  } catch (err) { authMsg(typeof err === 'string' ? err : 'Das hat nicht geklappt. Bist du online?'); }
+  $('aGo').disabled = false;
+};
+function signedIn(user) {
+  uid = user.id; loadCache(); sel = today(); stripStart = '';
+  $('auth').hidden = true; $('accName').textContent = user.user_metadata?.name || ''; $('accMail').textContent = user.email;
+  tab('plan'); render('init'); refresh();
+}
+function signedOut() {
+  uid = ''; items = []; friends = []; invites = []; shadow.clear(); trash.clear();
+  $('thread').replaceChildren(); $('thread').hidden = true; $('hi').hidden = false;
+  $('auth').hidden = false; authMode(false); render('init'); drawFriends();
+}
+const refresh = async () => { if (uid && !document.hidden) { await pull(); push(); loadSocial(); } }; // the server's changes first, then mine
+$('logout').onclick = () => sb.auth.signOut({ scope: 'local' }); // this device only; the computer stays signed in
+sb.auth.onAuthStateChange((_, session) => setTimeout(() => { // not inside the callback: the library is still busy there
+  if (session && session.user.id !== uid) signedIn(session.user); else if (!session && (uid || $('auth').hidden)) signedOut();
+}));
+addEventListener('online', refresh);
+setInterval(refresh, 60000); // so a second device and friends show up without reopening the app
+
+// ---- Freunde: requests, suggestions ("X will mit dir …") and, only with a yes from the other side, free times
+let friends = [], invites = [], openFriend = '';
+const friend = id => friends.find(f => f.id === id);
+const when = i => fmt(i.date, { weekday: 'short', day: 'numeric', month: 'numeric' }) + (i.time ? ` · ${i.time}` : '');
+async function loadSocial() {
+  const who = uid;
+  if (!who) return;
+  const [f, v] = await Promise.all([
+    sb.from('friends').select('a,b,accepted,a_shares,b_shares'),
+    sb.from('invites').select('id,sender,recipient,title,date,time,min,status,sender_added').or('status.eq.pending,and(status.eq.accepted,sender_added.eq.false)').order('created_at'),
+  ]);
+  if (f.error || v.error || who !== uid) return;
+  const ids = f.data.map(r => r.a === who ? r.b : r.a), p = ids.length ? await sb.from('profiles').select('id,name,email').in('id', ids) : { data: [] };
+  if (p.error || who !== uid) return;
+  const names = new Map(p.data.map(x => [x.id, x]));
+  friends = f.data.map(r => { // seen from my side: who asked, who shares free times with whom
+    const iAsked = r.a === who, o = names.get(iAsked ? r.b : r.a);
+    return o && { id: o.id, name: o.name, email: o.email, accepted: r.accepted, iAsked, iShare: iAsked ? r.a_shares : r.b_shares, theyShare: iAsked ? r.b_shares : r.a_shares };
+  }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  invites = v.data;
+  for (const i of invites.filter(i => i.sender === who && i.status === 'accepted')) { // a yes to my suggestion: it goes into my plan too, once
+    planInvite(i, i.recipient);
+    const { error } = await sb.rpc('invite_added', { p_id: i.id });
+    if (!error) toast(`${friend(i.recipient)?.name || 'Dein Freund'} ist dabei: ${i.title}`, 'OK', () => {});
+  }
+  drawFriends();
+}
+function planInvite(i, otherId) { // the entry's id comes from the invite, so it can never land twice
+  const it = norm({ id: 'inv' + i.id.replace(/-/g, ''), title: `${i.title} mit ${friend(otherId)?.name || 'Freund'}`.slice(0, 80), date: i.date, time: i.time, min: i.min });
+  if (it && !find(it.id) && !trash.has(it.id)) { items.push(it); save(); render(); }
+}
+const act2 = async (call, after) => { const { error } = await call; if (error) toast('Das hat nicht geklappt. Bist du online?', 'OK', () => {}); else after?.(); await loadSocial(); };
+function note(html, yes, no) { // one card in the inbox with its two answers
+  const n = el('div', 'note'), p = el('p'), yn = el('div', 'yn'), a = el('button', 'pill primary', 'Annehmen'), b = el('button', 'pill', 'Ablehnen');
+  p.append(...html); a.type = b.type = 'button'; a.onclick = () => { yn.remove(); yes(); }; b.onclick = () => { yn.remove(); no(); };
+  yn.append(a, b); n.append(p, yn);
+  return n;
+}
+function drawFriends() {
+  const asks = friends.filter(f => !f.accepted && !f.iAsked), got = invites.filter(i => i.recipient === uid && i.status === 'pending' && friend(i.sender));
+  $('inbox').replaceChildren(
+    ...(asks.length || got.length ? [el('h2', 'sec', 'Postfach')] : []),
+    ...asks.map(f => note([el('b', '', f.name), ' möchte mit dir befreundet sein.', el('small', '', f.email)],
+      () => act2(sb.rpc('answer_friend', { p_other: f.id, p_accept: true })), () => act2(sb.rpc('answer_friend', { p_other: f.id, p_accept: false })))),
+    ...got.map(i => note([el('b', '', friend(i.sender).name), ` will mit dir: ${i.title}`, el('small', '', when(i))],
+      () => act2(sb.rpc('answer_invite', { p_id: i.id, p_accept: true }), () => planInvite(i, i.sender)), () => act2(sb.rpc('answer_invite', { p_id: i.id, p_accept: false })))));
+  const mine = friends.filter(f => f.accepted || f.iAsked);
+  $('frList').hidden = !mine.length; $('frNone').hidden = mine.length > 0;
+  $('frList').replaceChildren(...mine.map(f => {
+    const b = el('button', 'set'); b.type = 'button'; b.dataset.id = f.id;
+    b.append(el('span', '', f.name), el('small', '', f.accepted ? '›' : 'wartet auf Antwort'));
+    return b;
+  }));
+  const n = asks.length + got.length;
+  $('badge').hidden = !n; $('badge').textContent = n;
+  if (openFriend && !friend(openFriend)) { openFriend = ''; if ($('fr').open) $('fr').close(); }
+}
+$('addF').onsubmit = async e => {
+  e.preventDefault();
+  const { data, error } = await sb.rpc('ask_friend', { p_email: $('addMail').value });
+  $('addMsg').textContent = error ? 'Das hat nicht geklappt. Bist du online?' : { sent: 'Anfrage geschickt.', accepted: 'Ihr seid jetzt befreundet.', exists: 'Die Anfrage gibt es schon.', self: 'Das bist du selbst.', unknown: 'Mit dieser E-Mail ist niemand bei Klar angemeldet.' }[data];
+  if (data === 'sent' || data === 'accepted') $('addMail').value = '';
+  loadSocial();
+};
+$('frList').onclick = e => {
+  const f = friend(e.target.closest('.set')?.dataset.id); if (!f) return;
+  openFriend = f.id; $('frT').textContent = f.name; $('frMail').textContent = f.email + (f.accepted ? '' : ' · wartet auf Antwort');
+  $('frOn').hidden = !f.accepted; $('frShare').setAttribute('aria-checked', f.iShare);
+  $('frDay').value = $('frDate').value = today(); $('frDate').min = today(); $('frWhat').value = $('frTime').value = ''; $('frSent').textContent = '';
+  $('frDel').firstChild.textContent = f.accepted ? 'Freund entfernen' : 'Anfrage zurücknehmen';
+  $('fr').showModal(); showFree();
+};
+async function showFree() { // their busy ranges come from the server only if they agreed; the entries themselves never do
+  const f = friend(openFriend), d = $('frDay').value; if (!f?.accepted || !DATE.test(d)) return;
+  if (!f.theyShare) return $('frFree').textContent = `${f.name} zeigt dir die freien Zeiten nicht.`;
+  $('frFree').textContent = '…';
+  const { data, error } = await sb.rpc('busy_of', { p_friend: f.id, p_date: d });
+  if (error || openFriend !== f.id || $('frDay').value !== d) return error && ($('frFree').textContent = `${f.name} zeigt dir die freien Zeiten nicht.`);
+  const now = new Date(), gaps = [];
+  let at = d === ymd(now) ? Math.max(Math.ceil((now.getHours() * 60 + now.getMinutes()) / 15) * 15, 480) : 480;
+  for (const r of [...data, { start_min: 1320, end_min: 1320 }]) { if (at < 1320 && r.start_min - at >= 30) gaps.push(`${hm(at)} bis ${hm(Math.min(r.start_min, 1320))}`); at = Math.max(at, r.end_min); }
+  $('frFree').textContent = gaps.length ? `${f.name} hat frei: ${gaps.join(', ')}.` : `${f.name} hat an dem Tag zwischen 8 und 22 Uhr nichts frei.`;
+}
+$('frDay').onchange = showFree;
+$('frShare').onclick = () => { const f = friend(openFriend), on = !f.iShare; f.iShare = on; $('frShare').setAttribute('aria-checked', on); act2(sb.rpc('share_free', { p_other: f.id, p_on: on })); };
+$('frForm').onsubmit = e => {
+  e.preventDefault();
+  const f = friend(openFriend), title = $('frWhat').value.trim().replace(/\s+/g, ' ').slice(0, 60), date = $('frDate').value, time = $('frTime').value.slice(0, 5);
+  if (!f || !title || !DATE.test(date) || (time && !TIME.test(time))) return;
+  act2(sb.from('invites').insert({ recipient: f.id, title, date, time, min: time ? 60 : 0 }), () => { $('frWhat').value = ''; $('frSent').textContent = `Vorschlag an ${f.name} geschickt.`; });
+};
+$('frDel').onclick = () => { const id = openFriend; openFriend = ''; closeSheet($('fr')); act2(sb.rpc('answer_friend', { p_other: id, p_accept: false })); };
+$('frClose').onclick = () => { openFriend = ''; closeSheet($('fr')); };
+
 markTheme(); showMute(); render('init');
 </script>
 </body>
