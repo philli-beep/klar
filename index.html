@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Klar Tagesplaner</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Klar">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&display=swap">
+<style>
+:root{/* Plan: one phone-width column. Hero = huge rounded day numeral + rose progress ring, then week strip, schedule, glass composer pinned to the bottom. White with one rose accent. */
+  --bg:#fff;--surface:#f8f5f6;--ink:#1d1d1f;--muted:#746d72;--rose:#d43469;--blush:#fdeef3;
+  --line:color-mix(in srgb,var(--ink) 9%,transparent);
+  --display:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);color-scheme:light}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--body);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;transition:transform .15s var(--ease)}
+button:active{transform:scale(.95)}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px;border-radius:10px}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.app{max-width:520px;min-height:100%;margin:0 auto;padding:env(safe-area-inset-top) 20px 0;display:flex;flex-direction:column;overflow-x:clip}
+.pill{height:40px;padding:0 16px;border-radius:999px;background:var(--surface);font-size:15px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.pill.primary{background:var(--rose);color:#fff;box-shadow:0 8px 18px -8px var(--rose)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes pop{from{transform:scale(.6)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9"></canvas>
+<div class="app">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0 4px;animation:rise .5s var(--ease) both}
+.brand{display:flex;align-items:center;gap:10px;font:800 21px/1 var(--display);letter-spacing:-.01em}
+.logo{width:38px;height:38px;border-radius:11px;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 1px var(--line),0 8px 18px -8px color-mix(in srgb,var(--rose) 60%,transparent);animation:pop .6s var(--spring) both}
+.logo svg{width:22px;height:22px}
+.hint{margin-top:8px;padding:10px 14px;border-radius:14px;background:var(--blush);color:var(--rose);font-size:14px}
+.topR{display:flex;align-items:center;gap:8px}
+.calBtn{height:34px;padding:0 12px;border-radius:999px;background:var(--blush);color:var(--rose);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.calBtn svg{width:15px;height:15px}
+</style>
+<header class="top">
+  <div class="brand">
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#d43469" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4.5"/><path d="M3 10.5h18M8 3v4M16 3v4M8.6 15.6l2.3 2.3 4.5-4.7"/></svg></span>
+    Klar
+  </div>
+  <div class="topR">
+    <button type="button" class="calBtn" id="openCal"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="3"/><path d="M2 7h12M5.5 1.6v2.6M10.5 1.6v2.6"/></svg>Kalender</button>
+    <button type="button" class="calBtn" id="share">Teilen</button>
+  </div>
+</header>
+<p class="hint" id="hint" hidden>Als App aufs Handy: im Browser auf Teilen oder das Menü tippen, dann „Zum Home-Bildschirm“.</p>
+
+<style>
+.alert{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:11px 14px;border-radius:18px;background:var(--rose);color:#fff;font-size:15px;font-weight:600;text-align:left;box-shadow:0 12px 24px -14px var(--rose);animation:askIn .5s var(--spring) both}
+#alertTxt{flex:1;min-width:0;overflow-wrap:anywhere}
+.bell{position:relative;flex:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center}
+.bell svg{width:15px;height:15px;transform-origin:50% 10%;animation:ringing 2.6s var(--ease) infinite}
+.bell::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #fff;opacity:0;animation:ping 2.6s var(--ease) infinite}
+@keyframes ringing{0%,60%,100%{transform:none}70%{transform:rotate(14deg)}80%{transform:rotate(-12deg)}90%{transform:rotate(6deg)}}
+</style>
+<button type="button" class="alert" id="alert" hidden><span class="bell"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a4.2 4.2 0 0 0-4.2 4.2c0 2.6-.9 3.9-1.6 4.7-.3.4 0 1 .5 1h10.6c.5 0 .8-.6.5-1-.7-.8-1.6-2.1-1.6-4.7A4.2 4.2 0 0 0 8 1.5zM6.4 12.6a1.7 1.7 0 0 0 3.2 0z"/></svg></span><span id="alertTxt"></span><span aria-hidden="true">›</span></button>
+
+<style>
+.hero{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 0 16px;animation:rise .6s .05s var(--ease) both}
+.glow{position:absolute;top:-70px;right:-20px;width:270px;height:270px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--rose) 20%,transparent),transparent);z-index:-1;pointer-events:none;animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(-46px,34px) scale(1.18)}}
+.date{flex:1;min-width:0}
+.wd{display:flex;align-items:center;gap:10px;min-height:28px;font-size:15px;font-weight:600;color:var(--rose)}
+#home{padding:4px 10px;border-radius:999px;background:var(--blush);font-size:13px;font-weight:600;color:var(--rose)}
+.big{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 12px;margin:4px 0 8px}
+.num{display:inline-block;font:800 clamp(76px,23vw,108px)/.86 var(--display);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.mon{display:grid;padding-bottom:4px;font:700 20px/1.15 var(--display)}
+.mon i{font-style:normal;color:var(--muted)}
+.sum{font-size:15px;color:var(--muted)}
+.ring{position:relative;flex:none;width:clamp(68px,21vw,84px);aspect-ratio:1;display:grid;place-items:center}
+.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8;stroke-linecap:round;stroke:var(--blush)}
+#arc{stroke:var(--rose);stroke-dasharray:226.2;stroke-dashoffset:226.2;transition:stroke-dashoffset .9s var(--ease)}
+#ringTxt{font:800 18px/1 var(--display);font-variant-numeric:tabular-nums}
+</style>
+<section class="hero">
+  <div class="glow" aria-hidden="true"></div>
+  <div class="date">
+    <p class="wd"><span id="wd"></span><button type="button" id="home" hidden>Heute</button></p>
+    <div class="big"><span class="num" id="num"></span><span class="mon"><b id="mon"></b><i id="yr"></i></span></div>
+    <p class="sum" id="sum"></p>
+  </div>
+  <div class="ring" aria-hidden="true">
+    <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36"/><circle id="arc" cx="42" cy="42" r="36"/></svg>
+    <span id="ringTxt"></span>
+  </div>
+</section>
+
+<style>
+.week{display:flex;align-items:center;gap:2px;margin:0 -10px;animation:rise .6s .1s var(--ease) both}
+.week>button{flex:none;width:32px;height:48px;border-radius:12px;color:var(--muted);font-size:24px;line-height:1}
+.days{position:relative;flex:1;min-width:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:6px 0}
+.days::-webkit-scrollbar{display:none}
+.day{flex:none;width:calc(100%/7);min-width:44px;scroll-snap-align:center;display:grid;justify-items:center;gap:4px;padding:4px 0;font-size:12px;color:var(--muted)}
+.day b{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 16px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums;transition:background .25s var(--ease),color .25s var(--ease)}
+.day i{width:5px;height:5px;border-radius:50%}
+.day.has i{background:var(--rose)}
+.day.today b{color:var(--rose)}
+.day.on span{color:var(--ink);font-weight:600}
+.day.on b{background:var(--rose);color:#fff;animation:pop .4s var(--spring)}
+</style>
+<nav class="week" aria-label="Tag wählen">
+  <button type="button" id="prev" aria-label="Vorheriger Tag">‹</button>
+  <div class="days" id="days"></div>
+  <button type="button" id="next" aria-label="Nächster Tag">›</button>
+</nav>
+
+<style>
+.ask{margin:14px 0 2px;padding:16px;border-radius:22px;background:linear-gradient(135deg,var(--blush),#fff 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rose) 18%,transparent);animation:askIn .55s var(--spring) both}
+@keyframes askIn{from{opacity:0;transform:translateY(-10px) scale(.97)}}
+.eyebrow{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--rose)}
+.eyebrow svg{width:15px;height:15px;animation:twinkle 2.4s ease-in-out infinite}
+@keyframes twinkle{50%{transform:scale(1.25) rotate(20deg)}}
+.eyebrow span{margin-left:auto;color:var(--muted);font-weight:500}
+.askQ{margin:8px 0 14px;font:700 18px/1.3 var(--display);text-wrap:balance;overflow-wrap:anywhere}
+.askBtns{display:flex;flex-wrap:wrap;gap:8px}
+.askBtns .pill{background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.askBtns .pill.primary{background:var(--rose);box-shadow:0 8px 18px -8px var(--rose)}
+</style>
+<section class="ask" id="ask" hidden aria-live="polite">
+  <p class="eyebrow"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l1.8 4.9L15 6.5 9.8 8.2 8 13 6.2 8.2 1 6.5l5.2-1.6z"/><circle cx="13.2" cy="12.8" r="1.4"/></svg>Klar fragt nach<span id="askN"></span></p>
+  <p class="askQ" id="askQ"></p>
+  <div class="askBtns">
+    <button type="button" class="pill primary" id="askYes">Ja, noch aktuell</button>
+    <button type="button" class="pill" id="askDone">Schon erledigt</button>
+    <button type="button" class="pill" id="askNo">Nicht mehr</button>
+  </div>
+</section>
+
+<style>
+main{flex:1;padding:12px 0 18px}
+.list{list-style:none;padding:0}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row.in{animation:rowIn .45s calc(var(--i,0)*55ms) var(--ease) both}
+.row.out{overflow:hidden;pointer-events:none}
+@keyframes rowIn{from{opacity:0;transform:translateY(12px) scale(.98)}}
+.when{flex:none;width:58px;display:grid;gap:1px}
+.when b{font:700 17px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.when span{font-size:12px;color:var(--muted)}
+.what{flex:1;min-width:0;padding-left:12px;border-left:3px solid var(--blush);transition:border-color .3s var(--ease)}
+.row.next .what{border-left-color:var(--rose)}
+.t{display:inline;font-size:17px;font-weight:500;overflow-wrap:anywhere;background:linear-gradient(currentColor,currentColor) 0 55%/0 1.5px no-repeat;transition:background-size .35s var(--ease),color .35s var(--ease)}
+.row.done .t{color:var(--muted);background-size:100% 1.5px}
+.tag{display:none;width:max-content;margin-top:4px;padding:2px 8px;border-radius:999px;background:var(--blush);color:var(--rose);font-size:12px;font-weight:600}
+.row.next .tag{display:block}
+.flg,.del,.chk{flex:none;width:44px;height:44px;margin:-7px;border-radius:50%;display:grid;place-items:center}
+.flg,.del{color:var(--muted);opacity:.65}
+.flg svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.row.imp .flg{color:var(--rose);opacity:1}
+.row.imp .flg svg{fill:currentColor;animation:pop .35s var(--spring)}
+.row.imp .t{font-weight:650}
+.del svg{width:14px;height:14px}
+.chk span{position:relative;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rose) 45%,transparent);transition:background .25s var(--ease),box-shadow .25s var(--ease)}
+.chk svg{width:16px;height:16px;stroke:#fff;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .35s .08s var(--ease)}
+.row.done .chk span{background:var(--rose);box-shadow:none;animation:pop .4s var(--spring)}
+.row.done .chk svg{stroke-dashoffset:0}
+.chk span::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--rose);opacity:0}
+.row.done .chk span::after{animation:ping .5s var(--ease)}
+@keyframes ping{from{opacity:.6;transform:scale(.7)}to{opacity:0;transform:scale(1.5)}}
+.empty{display:grid;justify-items:start;gap:10px;padding:22px 0 8px;animation:rise .6s .2s var(--ease) both}
+.empty h2{font:700 20px/1.2 var(--display)}
+.empty p{max-width:34ch;font-size:15px;color:var(--muted)}
+.eg{padding:10px 14px;border-radius:16px;background:var(--surface);font-size:15px;line-height:1.3;text-align:left}
+.eg small{display:block;font-size:12px;font-weight:600;color:var(--rose)}
+
+.slot{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:8px 0;font-size:15px;font-weight:600;color:var(--rose)}
+.slot svg{width:15px;height:15px}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px;font-size:13px;color:var(--muted)}
+.chips span{width:100%}
+.chips button{height:32px;padding:0 12px;border-radius:999px;background:var(--blush);color:var(--rose);font-size:14px;font-weight:600}
+</style>
+<main>
+  <ul class="list" id="list"></ul>
+  <div class="empty" id="empty">
+    <h2>Noch frei.</h2>
+    <p>Schreib unten, was ansteht. Klar macht daraus einen Plan mit Uhrzeiten.</p>
+    <button type="button" class="eg" data-t="Morgen 16 Uhr Training, davor Hausaufgaben und Zimmer aufräumen"><small>Beispiel zum Antippen</small>Morgen 16 Uhr Training, davor Hausaufgaben und Zimmer aufräumen</button>
+    <button type="button" class="eg" data-t="Heute für Mathe lernen, einkaufen und um 19 Uhr Essen mit der Familie"><small>Beispiel zum Antippen</small>Heute für Mathe lernen, einkaufen und um 19 Uhr Essen mit der Familie</button>
+  </div>
+  <button type="button" class="slot" id="slot" hidden><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l1.8 4.9L15 6.5 9.8 8.2 8 13 6.2 8.2 1 6.5l5.2-1.6z"/><circle cx="13.2" cy="12.8" r="1.4"/></svg><span id="slotTxt"></span></button>
+  <div class="chips" id="chips">
+    <span>Klar kann den Plan auch umstellen:</span>
+    <button type="button" data-t="replan">Tag neu planen</button>
+    <button type="button" data-t="important">Was ist wichtig?</button>
+    <button type="button" data-t="tomorrow">Offenes auf morgen</button>
+  </div>
+</main>
+
+<style>
+.composer{position:sticky;bottom:0;z-index:5;margin:0 -20px;padding:10px 20px calc(14px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line);animation:rise .6s .16s var(--ease) both}
+.box{padding:6px;border-radius:22px;background:var(--bg);box-shadow:0 0 0 1px var(--line),0 10px 30px -18px rgba(29,29,31,.4);transition:box-shadow .25s var(--ease)}
+.box:focus-within{box-shadow:0 0 0 2px var(--rose),0 14px 34px -16px var(--rose)}
+#q{width:100%;border:0;outline:0;background:none;padding:10px 12px;font-size:17px}
+#q::placeholder{color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding:2px 4px 4px}
+.time{flex:1;display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:999px;background:var(--surface);color:var(--muted);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.time.set{color:var(--ink)}
+.time svg{width:16px;height:16px;flex:none}
+#ai{flex:1 1 100%;height:46px;font-size:16px}
+#ai svg{width:16px;height:16px}
+.say{padding:8px 6px 0;font-size:14px;color:var(--muted)}
+.say:empty{display:none}
+.shake{animation:shake .4s var(--ease)}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.toast{position:absolute;left:50%;bottom:calc(100% + 10px);translate:-50% 0;width:max-content;max-width:calc(100% - 32px);display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:20px;background:var(--ink);color:#fff;font-size:14px;overflow-wrap:anywhere;animation:rise .35s var(--spring) both}
+.toast button{flex:none;font-weight:700;color:#ffb3c8}
+</style>
+<form class="composer" id="add" autocomplete="off">
+  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="box" id="box">
+    <label class="sr" for="q">Was steht an oder soll sich ändern?</label>
+    <input id="q" name="q" type="text" maxlength="300" placeholder="Sag Klar, was ansteht" enterkeyhint="done">
+    <div class="acts">
+      <button type="button" class="time" id="qtBtn" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.3 1.5"/></svg><span id="qtTxt">Uhrzeit</span></button>
+      <button type="submit" class="pill" id="plus">Eintragen</button>
+      <button type="button" class="pill primary" id="ai"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0l1.8 4.9L15 6.5 9.8 8.2 8 13 6.2 8.2 1 6.5l5.2-1.6z"/><circle cx="13.2" cy="12.8" r="1.4"/></svg><span id="aiTxt">Planen</span></button>
+    </div>
+  </div>
+  <p class="say" id="say" role="status"></p>
+</form>
+</div>
+
+<style>
+.sheet{width:100%;max-width:520px;max-height:88%;margin:auto auto 0;padding:0;border:0;border-radius:28px 28px 0 0;background:var(--bg);color:var(--ink);box-shadow:0 -20px 60px -20px rgba(29,29,31,.35);overscroll-behavior:contain}
+.sheet[open]{animation:sheetIn .45s var(--ease)}
+.sheet::backdrop{background:rgba(29,29,31,.28);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fade .3s}
+@keyframes sheetIn{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+.sheetIn{padding:10px 20px calc(28px + env(safe-area-inset-bottom))}
+.sheetIn::before{content:"";display:block;width:36px;height:5px;margin:0 auto 10px;border-radius:99px;background:var(--line)}
+.sheetTop{display:flex;align-items:center;gap:6px}
+.sheetTop h2{flex:1;font:800 22px/1.2 var(--display)}
+.sheetTop .nav{width:40px;height:40px;border-radius:50%;font-size:26px;line-height:1;color:var(--rose)}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center}
+.dow{margin-top:14px;font-size:12px;color:var(--muted)}
+.grid{gap:2px 0;padding:6px 0}
+.cell{width:100%;display:grid;justify-items:center;gap:3px;padding:3px 0}
+.cell b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:700 16px/1 var(--display);font-variant-numeric:tabular-nums}
+.cell i{width:5px;height:5px;border-radius:50%}
+.cell.has i,.l1{background:var(--rose)}
+.cell.alldone i,.l3{background:color-mix(in srgb,var(--muted) 40%,transparent)}
+.cell.imp b,.l2{box-shadow:inset 0 0 0 2px var(--rose)}
+.cell.today b{color:var(--rose)}
+.cell.on b{background:var(--rose);color:#fff}
+.legend{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted)}
+.legend i{width:9px;height:9px;border-radius:50%;margin-left:10px}
+.agT{margin:20px 0 2px;font:800 18px/1.2 var(--display)}
+.agenda h3{margin:14px 0 2px;font-size:13px;font-weight:600;color:var(--rose)}
+.ag{display:flex;gap:12px;width:100%;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px;text-align:left}
+.ag b{flex:none;width:52px;font:700 15px/1.45 var(--display);font-variant-numeric:tabular-nums}
+.ag span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ag.done span{color:var(--muted);text-decoration:line-through}
+.ag.imp span::after{content:" · wichtig";font-size:13px;font-weight:600;color:var(--rose)}
+.none{padding:10px 0;font-size:15px;color:var(--muted)}
+.wheels{position:relative;display:flex;justify-content:center;align-items:center;gap:10px;height:200px;margin:10px 0 0;font:800 28px/40px var(--display);font-variant-numeric:tabular-nums}
+.wheels::before{content:"";position:absolute;left:50%;top:80px;width:220px;height:40px;translate:-50% 0;border-radius:14px;background:var(--blush)}
+.wheel{position:relative;width:88px;height:200px;padding:80px 0;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;text-align:center;-webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:40px;scroll-snap-align:center;color:var(--muted);cursor:pointer;transition:color .15s var(--ease),transform .15s var(--ease)}
+.wheel div.cur{color:var(--ink);transform:scale(1.12)}
+.wheels>span{position:relative}
+</style>
+<dialog class="sheet" id="cal" aria-labelledby="calT">
+  <div class="sheetIn">
+    <div class="sheetTop">
+      <h2 id="calT"></h2>
+      <button type="button" class="nav" id="calPrev" aria-label="Vorheriger Monat">‹</button>
+      <button type="button" class="nav" id="calNext" aria-label="Nächster Monat">›</button>
+      <button type="button" class="pill" id="calClose">Fertig</button>
+    </div>
+    <div class="dow" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+    <div class="grid" id="grid"></div>
+    <p class="legend" aria-hidden="true"><i class="l1"></i>offen<i class="l2"></i>wichtig<i class="l3"></i>erledigt</p>
+    <h2 class="agT">Der ganze Plan</h2>
+    <div class="agenda" id="agenda"></div>
+  </div>
+</dialog>
+<dialog class="sheet" id="tp" aria-labelledby="tpT">
+  <div class="sheetIn">
+    <div class="sheetTop">
+      <h2 id="tpT">Uhrzeit</h2>
+      <button type="button" class="pill" id="tpNone">Ohne Uhrzeit</button>
+      <button type="button" class="pill primary" id="tpOk">Fertig</button>
+    </div>
+    <div class="wheels">
+      <div class="wheel" id="tpH" tabindex="0" aria-label="Stunde"></div>
+      <span aria-hidden="true">:</span>
+      <div class="wheel" id="tpM" tabindex="0" aria-label="Minute"></div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+// <logic> pure helpers, checked by test.mjs
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toDate = s => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return ymd(d); };
+const mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// Everything read from storage or made by the planner passes through here before it is used.
+function norm(o) {
+  if (!o || typeof o !== 'object') return null;
+  const title = typeof o.title === 'string' ? o.title.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
+  if (!title || !DATE.test(o.date) || ymd(toDate(o.date)) !== o.date) return null;
+  const m = Math.round(+o.min);
+  return { id: typeof o.id === 'string' && /^[\w-]{1,40}$/.test(o.id) ? o.id : null, title, date: o.date,
+    time: TIME.test(o.time) ? o.time : '', min: m >= 5 && m <= 720 ? m : 0, done: o.done === true, imp: o.imp === true };
+}
+
+// Open and over: an earlier day, or today once its time slot has passed.
+function isStale(it, now) {
+  if (it.done) return false;
+  const today = ymd(now);
+  if (it.date !== today) return it.date < today;
+  return !!it.time && mins(it.time) + (it.min || 30) < now.getHours() * 60 + now.getMinutes();
+}
+
+// Planner result -> safe actions. Only entries we sent can be changed or removed; a bad field is ignored, never applied.
+function cleanReply(raw, known) {
+  const byId = new Map(known.map(i => [i.id, i])), arr = v => Array.isArray(v) ? v.slice(0, 40) : [];
+  const patch = r => {
+    const p = {};
+    if (typeof r.title === 'string' && r.title.trim()) p.title = r.title;
+    if (DATE.test(r.date)) p.date = r.date;
+    if (r.time === '' || TIME.test(r.time)) p.time = r.time;
+    if (r.min != null && r.min !== '' && isFinite(r.min)) p.min = r.min;
+    if (typeof r.done === 'boolean') p.done = r.done;
+    if (typeof r.imp === 'boolean') p.imp = r.imp;
+    return p;
+  };
+  return {
+    add: arr(raw?.add).map(r => norm({ ...r, id: null, done: false })).filter(Boolean),
+    change: arr(raw?.change).map(r => byId.has(r?.id) ? norm({ ...byId.get(r.id), ...patch(r) }) : null).filter(Boolean),
+    remove: [...new Set(arr(raw?.remove).filter(id => byId.has(id)))],
+    note: typeof raw?.note === 'string' ? raw.note.trim().slice(0, 300) : '',
+  };
+}
+
+// What deserves a heads-up right now: an important open entry that is close, later today, or tomorrow.
+function headsUp(items, now) {
+  const t = ymd(now), nowM = now.getHours() * 60 + now.getMinutes(), key = i => i.date + (i.time || '~');
+  const imp = items.filter(i => i.imp && !i.done && !isStale(i, now)).sort((a, b) => key(a) < key(b) ? -1 : 1);
+  const today = imp.filter(i => i.date === t), tomorrow = imp.filter(i => i.date === addDays(t, 1));
+  const soon = today.find(i => i.time && mins(i.time) - nowM <= 60);
+  const line = (word, l) => ({ it: l[0], text: `${word} wichtig: ${l[0].title}${l[0].time ? ', ' + l[0].time : ''}${l.length > 1 ? ` und ${l.length - 1} mehr` : ''}` });
+  if (soon) return { it: soon, text: mins(soon.time) > nowM ? `In ${mins(soon.time) - nowM} Min: ${soon.title}` : `Jetzt: ${soon.title}` };
+  return today.length ? line('Heute', today) : tomorrow.length ? line('Morgen', tomorrow) : null;
+}
+
+// ---- planning by fixed rules. It returns what the AI used to return, so cleanReply and undo work as before.
+const hm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+const WDAYS = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'];
+const dayName = (d, t) => d === t ? 'heute' : d === addDays(t, 1) ? 'morgen' : toDate(d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+
+// Earliest start from `from` on with `min` minutes free and 10 minutes clear of other entries; -1 once it would pass 22:00.
+function fit(busy, min, from) {
+  let s = Math.ceil(from / 15) * 15;
+  for (const [a, b] of busy.sort((x, y) => x[0] - y[0])) if (s + min + 10 > a && s < b + 10) s = Math.ceil((b + 10) / 15) * 15;
+  return s + min <= 22 * 60 ? s : -1;
+}
+
+// One phrase -> { title, date, time, min, imp, rel }. Words are matched between spaces because \b fails on umlauts.
+function phrase(raw, t) {
+  const o = { imp: /wichtig|prüfung|klausur|klassenarbeit|abgabe|frist|arzt|!/i.test(raw) };
+  let s = ' ' + raw.replace(/[!\s]+$/, '').replace(/([^\d])\.+$/, '$1').replace(/\s+/g, ' ') + ' ';
+  const take = (re, fn) => { s = s.replace(re, (...m) => fn(...m) === false ? m[0] : ''); };
+  take(/ (?:sehr )?wichtig:?(?= )/i, () => {});
+  take(/ (?:für )?(\d{1,3})(?:[.,](5))? ?(min|minuten|std|stunde|stunden|h)(?= )/i, (_, n, half, u) => { o.min = Math.round((+n + (half ? .5 : 0)) * (/^m/i.test(u) ? 1 : 60)); });
+  take(/ (?:am |ab )?(übermorgen|morgen|heute)(?= )/i, (_, w) => { o.date = addDays(t, ['heute', 'morgen', 'übermorgen'].indexOf(w.toLowerCase())); });
+  take(/ (?:am |ab |nächsten )?(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)(?= )/i, (_, w) => { o.date = addDays(t, (WDAYS.indexOf(w.toLowerCase()) - toDate(t).getDay() + 7) % 7); });
+  take(/ (am )?(\d{1,2})\.(\d{1,2})(\.(\d{4})?)?(?= )/i, (_, am, d, m, dot, y) => { // "24.12." or "am 24.12", never a bare "16.30"
+    let c = `${y || t.slice(0, 4)}-${pad(m)}-${pad(d)}`;
+    if (!y && c < t) c = `${+t.slice(0, 4) + 1}${c.slice(4)}`;
+    if (!(am || dot) || !DATE.test(c) || ymd(toDate(c)) !== c) return false;
+    o.date = c;
+  });
+  take(/ (?:(um|ab|gegen) )?(\d{1,2})(?:[:.](\d{2}))?( ?uhr)?(?= )/gi, (_, pre, h, m, uhr) => { // a bare number is not a time
+    if (o.time || !(pre || m || uhr) || +h > 23 || +(m || 0) > 59) return false;
+    o.time = pad(+h) + ':' + (m || '00');
+  });
+  s = s.trim();
+  for (let m; (m = /^(davor|vorher|danach|dann|anschließend|und|noch|außerdem)(\s+|$)/i.exec(s)); s = s.slice(m[0].length)) {
+    const w = m[1].toLowerCase();
+    if (w === 'davor' || w === 'vorher') o.rel = 'before'; else if (w === 'danach' || w === 'dann' || w === 'anschließend') o.rel = 'after';
+  }
+  o.title = s ? s[0].toUpperCase() + s.slice(1) : '';
+  return o;
+}
+
+// cmd is one of the buttons ('slot', 'replan', 'tomorrow', 'important'); without one the typed text is read.
+function rules(cmd, text, known, sel, now) {
+  const t = ymd(now), nowM = now.getHours() * 60 + now.getMinutes(), out = { add: [], change: [], remove: [], note: '' };
+  const count = n => n === 1 ? '1 Eintrag' : n + ' Einträge', day = known.filter(i => i.date === sel && !i.done), placed = [];
+  // without a wish: today from now on, school and work days from 15:00, weekends from 10:00
+  const from = d => d === t ? Math.max(nowM + 10, 480) : [0, 6].includes(toDate(d).getDay()) ? 600 : 900;
+  const slot = (d, min, at, skip = []) => {
+    const busy = [...known.filter(i => !skip.includes(i)), ...placed].filter(i => i.date === d && i.time && !i.done).map(i => [mins(i.time), mins(i.time) + (i.min || 30)]);
+    const s = fit(busy, min, d === t ? Math.max(at, nowM + 10) : at);
+    if (s < 0) return '';
+    placed.push({ date: d, time: hm(s), min });
+    return hm(s);
+  };
+
+  if (cmd === 'slot' || cmd === 'replan') { // entries without a time, and for 'replan' also the ones whose time has passed
+    if (sel < t) return { ...out, note: 'Dieser Tag ist schon vorbei.' };
+    const pool = day.filter(i => !i.time || (cmd === 'replan' && isStale(i, now))).sort((a, b) => b.imp - a.imp || ((a.time || '~') < (b.time || '~') ? -1 : 1));
+    for (const i of pool) { const time = slot(sel, i.min || 45, from(sel), pool); if (time) out.change.push({ id: i.id, time, min: i.min || 45 }); }
+    const n = out.change.length;
+    out.note = !pool.length ? 'Hier braucht gerade nichts eine neue Uhrzeit.' : n < pool.length ? `${count(n)} eingeplant, ${pool.length - n} passen an dem Tag nicht mehr rein.` : `${count(n)} eingeplant, Wichtiges zuerst.`;
+    return out;
+  }
+  if (cmd === 'tomorrow') {
+    out.change = day.map(i => ({ id: i.id, date: addDays(sel, 1) }));
+    out.note = day.length ? `${count(day.length)} auf den nächsten Tag verschoben.` : 'An dem Tag ist nichts mehr offen.';
+    return out;
+  }
+  if (cmd === 'important') {
+    const l = known.filter(i => i.imp && !i.done && i.date >= t).sort((a, b) => a.date + (a.time || '~') < b.date + (b.time || '~') ? -1 : 1);
+    out.note = !l.length ? 'Gerade ist nichts als wichtig markiert. Tipp bei einem Eintrag auf die Fahne.'
+      : 'Wichtig: ' + l.slice(0, 4).map(i => `${i.title.slice(0, 40)} (${dayName(i.date, t)}${i.time ? ', ' + i.time : ''})`).join(', ') + (l.length > 4 ? ` und ${l.length - 4} mehr` : '') + '.';
+    return out;
+  }
+
+  if (/\?\s*$/.test(text)) return { ...out, note: 'Fragen kann ich hier nicht beantworten. Tipp auf „Was ist wichtig?“ oder öffne den Kalender.' };
+  const mv = /^(?:verschieb\w*|verleg\w*)\s+(.+?)\s+auf\s+(.+)$/i.exec(text); // the only way to edit an entry, so it stays
+  if (mv) {
+    const q = mv[1].replace(/^(das|die|den|der|mein\w*)\s+/i, '').toLowerCase(), p = phrase(mv[2], t);
+    const hit = known.filter(i => !i.done && i.title.toLowerCase().includes(q)).sort((a, b) => (b.date === sel) - (a.date === sel) || (a.date < b.date ? -1 : 1))[0];
+    if (!hit) out.note = `Ich finde keinen offenen Eintrag mit „${mv[1].slice(0, 40)}“.`;
+    else if (!p.date && !p.time) out.note = 'Sag dazu Tag oder Uhrzeit, z. B. „Verschiebe Training auf morgen 18 Uhr“.';
+    else { out.change.push({ id: hit.id, ...(p.date && { date: p.date }), ...(p.time && { time: p.time }) }); out.note = `„${hit.title}“ verschoben.`; }
+    return out;
+  }
+
+  // First every phrase gets its day and the fixed times are booked, then the rest is fitted around them.
+  let date = sel, rel, anchor = null;
+  const todo = [];
+  for (const p of text.split(/\s*[,;\n]+\s*|\s+und\s+|\s+(?=(?:davor|vorher|danach|dann|anschließend)\s)/i).map(x => phrase(x, t))) {
+    if (p.date) { if (p.date !== date) anchor = null; date = p.date; }
+    if (p.rel) rel = p.rel;
+    if (!p.title) continue;
+    const it = { title: p.title, date, time: p.time || '', min: p.min || (p.time ? 60 : 45), imp: p.imp };
+    if (it.time) { anchor = it; rel = undefined; placed.push(it); } else todo.push({ it, a: anchor, rel: anchor && rel });
+    out.add.push(it);
+  }
+  const edge = new Map(); // "davor" entries are laid out backwards from their appointment
+  for (const { it, a, rel } of [...todo.filter(x => x.rel === 'before').reverse(), ...todo.filter(x => x.rel !== 'before')]) {
+    let at = from(it.date);
+    if (rel === 'before') { at = Math.max(360, Math.floor(((edge.get(a) ?? mins(a.time)) - it.min - 10) / 15) * 15); edge.set(a, at); }
+    else if (rel === 'after') at = mins(a.time) + a.min + 10;
+    it.time = slot(it.date, it.min, at);
+  }
+  if (!out.add.length) return out;
+  const list = [...out.add].sort((a, b) => a.date + (a.time || '~') < b.date + (b.time || '~') ? -1 : 1), full = list.filter(i => !i.time).length;
+  const head = list.every(i => i.date === list[0].date) ? dayName(list[0].date, t) : 'mehrere Tage';
+  out.note = `${head[0].toUpperCase() + head.slice(1)}: ${list.map(i => `${i.title.slice(0, 40)} ${i.time || 'ohne Zeit'}`).join(', ')}.` + (full ? ` ${count(full)} ohne Uhrzeit, der Tag ist voll.` : '');
+  return out;
+}
+// </logic>
+
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const anim = (e, frames, o) => reduce ? Promise.resolve() : e.animate(frames, { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)', ...o }).finished.catch(() => {});
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = (s, o) => toDate(s).toLocaleDateString('de-DE', o);
+const today = () => ymd(new Date());
+const dayDiff = s => Math.round((toDate(s) - toDate(today())) / 864e5);
+const order = i => (i.time || '~') + i.id;
+let seq = 0;
+const newId = () => Date.now().toString(36) + pad(seq++ % 100) + Math.random().toString(36).slice(2, 6);
+const CHECK = '<span><svg viewBox="0 0 16 16" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></span>';
+const FLAG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2.4h8.4l-2 3.1 2 3.1H3.5"/></svg>';
+const CROSS = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
+
+// ---- state: kept on this device only
+const KEY = 'klar.items.v1';
+let items = [], sel = today(), stripStart = '';
+try { items = JSON.parse(localStorage.getItem(KEY) || '[]').map(o => norm(o)).filter(it => it?.id); } catch {}
+const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {} };
+// ---- drawing
+function row(it) {
+  const r = el('li', 'row'), when = el('div', 'when'), what = el('div', 'what'), flg = el('button', 'flg'), del = el('button', 'del'), chk = el('button', 'chk');
+  r.dataset.id = it.id;
+  when.append(el('b'), el('span')); what.append(el('p', 't'), el('span', 'tag', 'Als Nächstes'));
+  flg.type = del.type = chk.type = 'button'; flg.innerHTML = FLAG; del.innerHTML = CROSS; chk.innerHTML = CHECK; chk.setAttribute('role', 'checkbox');
+  flg.onclick = () => flag(it.id); del.onclick = () => remove(it.id); chk.onclick = () => toggle(it.id);
+  r.append(when, what, flg, del, chk);
+  return r;
+}
+const dur = m => m < 60 ? `${m} Min` : `${Math.floor(m / 60)} Std` + (m % 60 ? ` ${m % 60} Min` : '');
+function paint(r, it, isNext) {
+  r.classList.toggle('done', it.done); r.classList.toggle('next', isNext); r.classList.toggle('imp', it.imp);
+  r.querySelector('.when b').textContent = it.time || '–';
+  r.querySelector('.when span').textContent = it.time ? (it.min ? dur(it.min) : '') : 'ohne Zeit';
+  r.querySelector('.t').textContent = it.title;
+  r.querySelector('.chk').setAttribute('aria-checked', it.done);
+  r.querySelector('.chk').setAttribute('aria-label', it.title + ' erledigt');
+  r.querySelector('.del').setAttribute('aria-label', it.title + ' löschen');
+  r.querySelector('.flg').setAttribute('aria-pressed', it.imp);
+  r.querySelector('.flg').setAttribute('aria-label', it.title + ' ist wichtig');
+}
+function leave(r) {
+  r.classList.add('out');
+  anim(r, [{ height: r.offsetHeight + 'px', opacity: 1 }, { height: 0, paddingTop: 0, paddingBottom: 0, opacity: 0 }], { duration: 260 }).then(() => r.remove());
+}
+
+function render(fresh) {
+  const t = today(), now = new Date(), d = toDate(sel);
+  const day = items.filter(i => i.date === sel).sort((a, b) => order(a) < order(b) ? -1 : 1);
+  const done = day.filter(i => i.done).length;
+  const next = sel === t && day.find(i => !i.done && i.time && !isStale(i, now));
+
+  // hero
+  const rel = { '-1': 'gestern', 0: 'heute', 1: 'morgen' }[dayDiff(sel)];
+  $('wd').textContent = fmt(sel, { weekday: 'long' }) + (rel ? ' · ' + rel : '');
+  $('home').hidden = sel === t;
+  $('num').textContent = d.getDate(); $('mon').textContent = fmt(sel, { month: 'long' }); $('yr').textContent = d.getFullYear();
+  $('sum').textContent = !day.length ? 'Noch nichts geplant' : done === day.length ? 'Alles erledigt' : `${done} von ${day.length} erledigt` + (next ? ` · als Nächstes ${next.time}` : '');
+  $('ringTxt').textContent = day.length ? `${done}/${day.length}` : '–';
+  $('arc').style.strokeDashoffset = 226.2 * (1 - (day.length ? done / day.length : 0));
+
+  // heads-up for what is important
+  const up = headsUp(items, now);
+  $('alert').hidden = !up;
+  if (up) { $('alertTxt').textContent = up.text; $('alert').dataset.d = up.it.date; }
+
+  // week strip
+  const days = $('days');
+  if (!stripStart || sel < stripStart || sel > addDays(stripStart, 34)) {
+    stripStart = addDays(sel < addDays(t, -7) || sel > addDays(t, 27) ? sel : t, -7);
+    days.replaceChildren(...Array.from({ length: 35 }, (_, n) => {
+      const s = addDays(stripStart, n), b = el('button', 'day');
+      b.type = 'button'; b.dataset.d = s; b.setAttribute('aria-label', fmt(s, { weekday: 'long', day: 'numeric', month: 'long' }));
+      b.append(el('span', '', fmt(s, { weekday: 'short' }).slice(0, 2)), el('b', '', toDate(s).getDate()), el('i'));
+      return b;
+    }));
+    fresh ||= 'day';
+  }
+  const open = new Set(items.filter(i => !i.done).map(i => i.date));
+  for (const b of days.children) {
+    const on = b.dataset.d === sel;
+    b.classList.toggle('on', on); b.classList.toggle('today', b.dataset.d === t); b.classList.toggle('has', open.has(b.dataset.d));
+    b.setAttribute('aria-pressed', on);
+    if (on && fresh) days.scrollTo({ left: b.offsetLeft - (days.clientWidth - b.offsetWidth) / 2, behavior: fresh === 'init' || reduce ? 'auto' : 'smooth' });
+  }
+
+  // check-in: the oldest open entry whose time is over
+  const stale = items.filter(i => isStale(i, now)).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1);
+  $('ask').hidden = !stale.length;
+  if (stale.length) {
+    const it = stale[0], diff = dayDiff(it.date);
+    const whenTxt = ({ 0: 'heute', '-1': 'gestern', '-2': 'vorgestern' }[diff] ?? fmt(it.date, { weekday: 'long', day: 'numeric', month: 'long' })) + (it.time ? `, ${it.time} Uhr` : '');
+    $('ask').dataset.id = it.id;
+    $('askN').textContent = stale.length > 1 ? `1 von ${stale.length}` : '';
+    $('askQ').textContent = `„${it.title}“ war für ${whenTxt} geplant. Noch aktuell?`;
+  }
+
+  // schedule, keyed by id so rows that stay keep their place and do not replay animations
+  const list = $('list'), ids = new Set(day.map(i => i.id));
+  if (fresh) list.replaceChildren();
+  const have = new Map();
+  for (const r of [...list.children]) if (!r.classList.contains('out')) ids.has(r.dataset.id) ? have.set(r.dataset.id, r) : leave(r);
+  let ref = list.firstElementChild;
+  day.forEach((it, n) => {
+    while (ref?.classList.contains('out')) ref = ref.nextElementSibling;
+    let r = have.get(it.id);
+    if (!r) { r = row(it); r.style.setProperty('--i', fresh ? n : 0); r.classList.add('in'); r.addEventListener('animationend', () => r.classList.remove('in'), { once: true }); }
+    paint(r, it, it === next);
+    if (r === ref) ref = ref.nextElementSibling; else list.insertBefore(r, ref);
+  });
+  $('empty').hidden = day.length > 0;
+  const loose = day.filter(i => !i.time && !i.done).length;
+  $('slot').hidden = !loose;
+  $('slotTxt').textContent = loose === 1 ? '1 Eintrag ohne Uhrzeit einplanen' : `${loose} Einträge ohne Uhrzeit einplanen`;
+}
+
+// ---- actions
+function go(d) {
+  if (d === sel) return;
+  const dir = d > sel ? 1 : -1;
+  sel = d; render('day');
+  anim($('num'), [{ opacity: 0, transform: `translateY(${dir * 18}px)` }, { opacity: 1, transform: 'none' }]);
+}
+function toggle(id) {
+  const it = items.find(i => i.id === id); if (!it) return;
+  it.done = !it.done; saveLocal(); render();
+  if (it.done && items.filter(i => i.date === it.date).every(i => i.done)) party();
+}
+function flag(id) {
+  const it = items.find(i => i.id === id); if (!it) return;
+  it.imp = !it.imp; saveLocal(); render();
+}
+function remove(id) {
+  const it = items.find(i => i.id === id); if (!it) return;
+  items = items.filter(i => i !== it); saveLocal(); render();
+  toast(`„${it.title}“ gelöscht`, 'Rückgängig', () => { items.push(it); saveLocal(); render(); });
+}
+async function answer(kind) {
+  const it = items.find(i => i.id === $('ask').dataset.id); if (!it) return render();
+  await anim($('ask'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-28px)' }], { duration: 180 });
+  if (kind === 'no') remove(it.id);
+  else { if (kind === 'done') it.done = true; else { it.date = today(); it.time = ''; } saveLocal(); render(); }
+  if (!$('ask').hidden) anim($('ask'), [{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }]);
+}
+let toastT;
+function toast(msg, act, fn) {
+  const t = $('toast'), b = el('button', '', act);
+  b.type = 'button'; b.onclick = () => { t.hidden = true; fn(); };
+  t.replaceChildren(el('span', '', msg), b); t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 8000);
+}
+const say = text => { $('say').textContent = text; };
+function nudge() {
+  const b = $('box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+  say('Schreib erst, was ansteht.'); $('q').focus();
+}
+function party() { // rose petals when a day is completely done
+  if (reduce) return;
+  const c = $('fx'), x = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight, t0 = performance.now();
+  const ps = Array.from({ length: 70 }, () => ({ x: W / 2, y: H * .32, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 3, r: 3 + Math.random() * 5, a: Math.random() * 6, c: ['#d43469', '#f29bb7', '#fbd3df', '#1d1d1f'][Math.random() * 4 | 0] }));
+  requestAnimationFrame(function tick(now) {
+    const k = (now - t0) / 1800; x.clearRect(0, 0, W, H); if (k >= 1) return;
+    for (const p of ps) { p.vy += .35; p.x += p.vx; p.y += p.vy; p.a += .2; x.globalAlpha = 1 - k; x.fillStyle = p.c; x.beginPath(); x.ellipse(p.x, p.y, p.r, p.r * .55, p.a, 0, 7); x.fill(); }
+    requestAnimationFrame(tick);
+  });
+}
+
+// ---- the planner: fixed rules on this phone, see rules()
+// What the planner may see and touch: open leftovers, the next 30 days, and the selected day.
+function context() {
+  const t = today();
+  return items.filter(i => i.date === sel || (i.date >= t && i.date <= addDays(t, 30)) || (!i.done && i.date < t))
+    .sort((a, b) => a.date + order(a) < b.date + order(b) ? -1 : 1).slice(0, 80);
+}
+
+function plan(cmd) {
+  const text = $('q').value.trim();
+  cmd ||= !text && items.some(i => i.date === sel && !i.time && !i.done) ? 'slot' : '';
+  if (!cmd && !text) return nudge();
+  const known = context(), r = cleanReply(rules(cmd, text, known, sel, new Date()), known);
+  const before = items.map(i => ({ ...i })), hit = new Set(), n = [0, 0, 0];
+  for (const a of r.add) {
+    if (items.some(i => i.date === a.date && i.time === a.time && i.title.toLowerCase() === a.title.toLowerCase())) continue;
+    a.id = newId(); items.push(a); hit.add(a.id); n[0]++;
+  }
+  for (const c of r.change) {
+    const k = items.findIndex(i => i.id === c.id); if (k < 0) continue;
+    if (JSON.stringify(items[k]) === JSON.stringify(c)) continue;
+    items[k] = c; hit.add(c.id); n[1]++;
+  }
+  for (const id of r.remove) if (items.some(i => i.id === id)) { items = items.filter(i => i.id !== id); hit.add(id); n[2]++; }
+  if (!hit.size && !r.note) return say('Das habe ich nicht verstanden. Schreib z. B. „morgen 16 Uhr Training“.');
+  if (hit.size) {
+    if (!cmd) $('q').value = '';
+    saveLocal();
+    const dates = [...hit].map(id => items.find(i => i.id === id)?.date).filter(Boolean).sort(), was = sel;
+    if (dates.length && !dates.includes(sel)) sel = dates[0]; // show the day the changes landed on
+    render(sel !== was && 'day');
+    // the planner may move entries, so every change it makes can be taken back in one tap
+    toast(['neu', 'geändert', 'gelöscht'].map((w, k) => n[k] && `${n[k]} ${w}`).filter(Boolean).join(', '), 'Rückgängig', () => { items = before; saveLocal(); render(); });
+  }
+  say(r.note || 'Erledigt.');
+}
+
+// ---- sheets: the month calendar with the whole plan, and the time wheel
+const cal = $('cal'), tp = $('tp');
+const closeSheet = d => anim(d, [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 220 }).then(() => d.close());
+let calM = '', pickT = '';
+function drawCal() {
+  const t = today(), y = +calM.slice(0, 4), m = +calM.slice(5, 7) - 1, info = new Map();
+  for (const i of items) {
+    const o = info.get(i.date) ?? info.set(i.date, { any: 0, open: 0, imp: 0 }).get(i.date);
+    o.any++; if (!i.done) { o.open++; if (i.imp) o.imp++; }
+  }
+  $('calT').textContent = fmt(calM, { month: 'long', year: 'numeric' });
+  $('grid').replaceChildren(
+    ...Array.from({ length: (new Date(y, m, 1).getDay() + 6) % 7 }, () => el('span')), // the week starts on Monday
+    ...Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, k) => {
+      const s = calM.slice(0, 8) + pad(k + 1), o = info.get(s), b = el('button', 'cell');
+      b.type = 'button'; b.dataset.d = s; b.append(el('b', '', k + 1), el('i'));
+      b.classList.toggle('on', s === sel); b.classList.toggle('today', s === t);
+      b.classList.toggle('has', !!o?.open); b.classList.toggle('alldone', !!o && !o.open); b.classList.toggle('imp', !!o?.imp);
+      b.setAttribute('aria-label', fmt(s, { weekday: 'long', day: 'numeric', month: 'long' }) + (o ? `, ${o.any} ${o.any === 1 ? 'Eintrag' : 'Einträge'}` : ''));
+      return b;
+    }));
+  const up = items.filter(i => i.date >= t).sort((a, b) => a.date + order(a) < b.date + order(b) ? -1 : 1).slice(0, 80), ag = $('agenda');
+  ag.replaceChildren(); let last = '';
+  for (const i of up) {
+    if (i.date !== last) { last = i.date; const rel = { 0: 'heute', 1: 'morgen' }[dayDiff(i.date)]; ag.append(el('h3', '', fmt(i.date, { weekday: 'long', day: 'numeric', month: 'long' }) + (rel ? ' · ' + rel : ''))); }
+    const b = el('button', 'ag' + (i.done ? ' done' : '') + (i.imp ? ' imp' : ''));
+    b.type = 'button'; b.dataset.d = i.date; b.append(el('b', '', i.time || '–'), el('span', '', i.title)); ag.append(b);
+  }
+  if (!up.length) ag.append(el('p', 'none', 'Ab heute ist noch nichts geplant.'));
+}
+function shift(n) {
+  const d = toDate(calM); d.setMonth(d.getMonth() + n); calM = ymd(d); drawCal();
+  anim($('grid'), [{ opacity: 0, transform: `translateX(${n * 24}px)` }, { opacity: 1, transform: 'none' }]);
+}
+function wheel(id, n, step) { // a scroll-snap column; the entry resting in the middle is the value
+  const w = $(id), mark = () => { const k = Math.round(w.scrollTop / 40); [...w.children].forEach((c, j) => c.classList.toggle('cur', j === k)); };
+  w.replaceChildren(...Array.from({ length: n }, (_, k) => el('div', '', pad(k * step))));
+  w.onscroll = mark;
+  w.onclick = e => e.target !== w && w.scrollTo({ top: [...w.children].indexOf(e.target) * 40, behavior: reduce ? 'auto' : 'smooth' });
+  return { get: () => Math.min(n - 1, Math.max(0, Math.round(w.scrollTop / 40))) * step, set: v => { w.scrollTop = Math.round(v / step) * 40; mark(); } };
+}
+const wh = wheel('tpH', 24, 1), wm = wheel('tpM', 12, 5);
+const showTime = () => { $('qtTxt').textContent = pickT || 'Uhrzeit'; $('qtBtn').classList.toggle('set', !!pickT); };
+
+// ---- wiring
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const it = norm({ id: newId(), title: $('q').value, date: sel, time: pickT });
+  if (!it) return nudge();
+  items.push(it); saveLocal(); $('q').value = pickT = ''; showTime(); say(''); render();
+};
+$('ai').onclick = () => plan(); $('slot').onclick = () => plan('slot');
+for (const b of $('chips').querySelectorAll('button')) b.onclick = () => plan(b.dataset.t);
+$('alert').onclick = () => go($('alert').dataset.d);
+$('openCal').onclick = () => { calM = sel.slice(0, 8) + '01'; drawCal(); cal.showModal(); };
+$('calPrev').onclick = () => shift(-1); $('calNext').onclick = () => shift(1); $('calClose').onclick = () => closeSheet(cal);
+cal.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { closeSheet(cal); go(b.dataset.d); } });
+for (const d of [cal, tp]) d.addEventListener('click', e => e.target === d && closeSheet(d)); // tap outside closes
+$('qtBtn').onclick = () => { const t = pickT || `${pad((new Date().getHours() + 1) % 24)}:00`; tp.showModal(); wh.set(+t.slice(0, 2)); wm.set(+t.slice(3)); };
+$('tpOk').onclick = () => { pickT = `${pad(wh.get())}:${pad(wm.get())}`; showTime(); closeSheet(tp); };
+$('tpNone').onclick = () => { pickT = ''; showTime(); closeSheet(tp); };
+$('q').oninput = () => say('');
+$('days').onclick = e => { const b = e.target.closest('.day'); if (b) go(b.dataset.d); };
+$('prev').onclick = () => go(addDays(sel, -1));
+$('next').onclick = () => go(addDays(sel, 1));
+$('home').onclick = () => go(today());
+$('askYes').onclick = () => answer('yes'); $('askDone').onclick = () => answer('done'); $('askNo').onclick = () => answer('no');
+for (const b of document.querySelectorAll('.eg')) b.onclick = () => { $('q').value = b.dataset.t; say(''); $('q').focus(); };
+addEventListener('keydown', e => {
+  if (cal.open || tp.open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'ArrowLeft') go(addDays(sel, -1)); else if (e.key === 'ArrowRight') go(addDays(sel, 1));
+});
+document.addEventListener('visibilitychange', () => document.hidden || render()); // time moved on while away
+setInterval(() => document.hidden || render(), 30000); // so heads-ups and check-ins appear while the app stays open
+$('share').onclick = () => {
+  const url = location.origin + location.pathname;
+  if (navigator.share) navigator.share({ title: 'Klar', text: 'Klar, der Tagesplaner als App', url }).catch(() => {});
+  else navigator.clipboard?.writeText(url).then(() => say('Link kopiert.'), () => say(url));
+};
+$('hint').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches; // only in the browser, not once installed
+navigator.serviceWorker?.register('sw.js').catch(() => {}); // offline start; the app works without it
+render('init');
+</script>
+</body>
+</html>
