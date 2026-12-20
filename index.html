@@ -31,6 +31,12 @@
 html,body{height:100%}
 body{background:var(--page);color:var(--ink);font:400 16px/1.4 var(--body);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);z-index:21;background:var(--bar)}/* behind the status bar, whose text is always white in an installed app */
+/* An icon added before this strip existed keeps the phone's own white bar and gives the page no room behind it (iOS reads the bar style only when the icon is added); the page then runs out in white at the top to meet it. */
+@media (display-mode:standalone) and (prefers-color-scheme:light){
+:root:not(.dark,.night){--fade:calc(120px - min(120px,env(safe-area-inset-top)*1000))}
+:root:not(.dark,.night) body::after{content:"";position:fixed;inset:0 0 auto;z-index:-1;height:var(--fade);background:linear-gradient(#fff,#fff0)}
+:root:not(.dark,.night) #splash{background:linear-gradient(#fff,var(--page) var(--fade))}
+}
 button,input,textarea{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;transition:transform .15s var(--ease)}
 button:active{transform:scale(.96)}
@@ -1153,7 +1159,7 @@ $('tryNote').onclick = async () => { // the reminder of the evening before, sent
 };
 
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
-const BUILD = '39ed9fd3f3';
+const BUILD = '1650a1c6d8';
 let checked = Date.now();
 async function update() {
   if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
