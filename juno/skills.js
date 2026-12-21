@@ -1,0 +1,79 @@
+// Things Juno does by fixed rules, so that figures are right and no model has to be loaded.
+// <logic4> pure helpers, checked by test.mjs (uses calc, isF, show, euro from the app and low, isTotal from sheet.js)
+const abc = (up, lo, dig, holes = {}) => c => { const n = c.charCodeAt(0); if (holes[c]) return holes[c]; if (n > 64 && n < 91) return String.fromCodePoint(up + n - 65); if (n > 96 && n < 123) return String.fromCodePoint(lo + n - 97); if (dig && n > 47 && n < 58) return String.fromCodePoint(dig + n - 48); return c; };
+const letters = s => { const m = {}; for (const p of s.split(' ')) { const [a, b] = p.split('='); m[a] = b; } return m; };
+const FLIP = letters('a=ɐ b=q c=ɔ d=p e=ǝ f=ɟ g=ƃ h=ɥ i=ᴉ j=ɾ k=ʞ l=l m=ɯ n=u o=o p=d q=b r=ɹ s=s t=ʇ u=n v=ʌ w=ʍ x=x y=ʎ z=z !=¡ ?=¿');
+const spell = (map, up) => s => { let out = ''; for (let i = 0; i < s.length;) { let n = 3; while (n > 1 && !map[s.slice(i, i + n).toLowerCase()]) n--; const k = s.slice(i, i + n), v = map[k.toLowerCase()]; out += v == null ? k : up && k[0] !== k[0].toLowerCase() ? v[0].toUpperCase() + v.slice(1) : v; i += n; } return out; };
+const each = f => s => [...s.normalize('NFD')].map(f).join('').normalize('NFC');
+const FONTS = [
+  ['Schreibschrift', /schreibschrift|geschwungen|handschrift|kursive? schreib/, each(abc(0x1D4D0, 0x1D4EA))],
+  ['Fett', /\bfett/, each(abc(0x1D5D4, 0x1D5EE, 0x1D7EC))],
+  ['Kursiv', /kursiv|schräg/, each(abc(0x1D608, 0x1D622))],
+  ['Altdeutsch', /altdeutsch|fraktur|gothic|gotisch|tattoo/, each(abc(0x1D56C, 0x1D586))],
+  ['Umriss', /umriss|hohl|doppel/, each(abc(0x1D538, 0x1D552, 0x1D7D8, { C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ' }))],
+  ['Schreibmaschine', /schreibmaschine|computer/, each(abc(0x1D670, 0x1D68A, 0x1D7F6))],
+  ['Kreise', /kreis|blasen|bubble/, each(abc(0x24B6, 0x24D0))],
+  ['Kopfstehend', /kopf|umgedreht|verkehrt/, s => [...s.toLowerCase()].reverse().map(c => FLIP[c] || c).join('')],
+  ['Kyrillisch', /kyrillisch|russisch|ukrainisch|bulgarisch/, spell(letters('sch=ш tsch=ч ch=х ja=я ju=ю je=е a=а b=б c=к d=д e=е f=ф g=г h=х i=и j=й k=к l=л m=м n=н o=о p=п q=к r=р s=с t=т u=у v=в w=в x=кс y=и z=ц ä=э ö=ё ü=ю ß=с'), true)],
+  ['Griechisch', /griechisch/, spell(letters('th=θ ph=φ ch=χ ps=ψ a=α b=β c=κ d=δ e=ε f=φ g=γ h=χ i=ι j=ι k=κ l=λ m=μ n=ν o=ο p=π q=κ r=ρ s=σ t=τ u=ου v=β w=β x=ξ y=υ z=ζ ä=αι ö=οι ü=υ ß=σς'), true)],
+  ['Runen', /rune|wikinger/, spell(letters('th=ᚦ ng=ᛜ a=ᚨ b=ᛒ c=ᚲ d=ᛞ e=ᛖ f=ᚠ g=ᚷ h=ᚺ i=ᛁ j=ᛃ k=ᚲ l=ᛚ m=ᛗ n=ᚾ o=ᛟ p=ᛈ q=ᚲ r=ᚱ s=ᛊ t=ᛏ u=ᚢ v=ᚹ w=ᚹ x=ᚲᛊ y=ᛁ z=ᛉ ä=ᛖ ö=ᛟ ü=ᚢ ß=ᛊ'))],
+];
+function fonts(q) { // "schreib Auto in einer anderen Schrift" -> the word in every style, or only in the one that was named
+  if (!/schrift|\bfonts?\b|buchstaben|kyrillisch|runen|\bfett\b|kursiv|kopf(stehend)?|umgedreht|altdeutsch|fraktur/i.test(q) || !/schreib|mach|zeig|gib|wie sieht|\bfonts?\b|schriften/i.test(q) || /tabelle|spalte|zeile|zelle|überschrift/i.test(q)) return null;
+  let w = (/[„“"'‚‘](.+?)[“”"'‘’]/.exec(q) || /:\s*(\S.*)$/.exec(q) || [])[1];
+  w ||= (/(?:schreib\w*|mach\w*|zeig\w*|gib\w*)\s+(?:(?:mir|mal|bitte|das|den|die|wort|namen?|text)\s+)*(.+?)\s+(?:(?:mal|bitte)\s+)*(?:auf|in|mit|als)\s+(?:(?:einer?|einem|der|den|andere[rmn]?|verschiedenen|coole[rn]?|schöne[rn]?|kyrillisch\w*|griechisch\w*|russisch\w*|fette[rn]?|kursive[rn]?|altdeutsche[rn]?)\s+)*(?:\S*schrift\w*|fonts?|\S*buchstaben|runen|kyrillisch|griechisch|fett|kursiv|altdeutsch|fraktur)/i.exec(q) || [])[1]; if (!w || w.length > 200) return null;
+  const rest = q.replace(w, ' ').toLowerCase(), hit = FONTS.filter(f => f[1].test(rest)); return { word: w.trim(), list: (hit.length ? hit : FONTS).map(([n, , f]) => [n, f(w.trim())]) };
+}
+const amount = s => { const n = Number(s.replace(/\.(?=\d{3}(?!\d))/g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+function offer(q) { // "Angebot für Müller: 3 Fenster je 25€, Anfahrt 40€, mit MwSt" -> a table that calculates itself; nothing when a part is unclear
+  if (!/angebot|kostenvoranschlag|rechnung/i.test(q) || !/\d\s*(€|euro|eur)/i.test(q) || /rabatt|skonto|nachlass/i.test(q)) return null;
+  const cut = q.indexOf(':'), head = cut > 0 ? q.slice(0, cut) : q, who = (/\bfür\s+(?:(?:den|die|meinen|meine|kunden?|kundin|herrn|frau|firma)\s+)*([A-ZÄÖÜ][\wäöüß&.-]*(?:\s+[A-ZÄÖÜ][\wäöüß&.-]*)?)/.exec(head) || [])[1] || '';
+  let body = cut > 0 ? q.slice(cut + 1) : q.replace(/^.*?(?:angebot|kostenvoranschlag|rechnung)\s*(?:für\s+(?:(?:den|die|kunden?|herrn|frau|firma)\s+)*[A-ZÄÖÜ][\wäöüß&.-]*)?\s*(?:mit|über)?\s*/i, '');
+  const vat = /mwst|mehrwertsteuer|umsatzsteuer/i.test(q), rate = vat ? Number((/(\d{1,2})\s*(?:%|prozent)/i.exec(q) || [])[1] || 19) : 0, rows = [];
+  for (const raw of body.split(/,(?!\d)|;|\n|\s+(?:und|plus|sowie|dazu)\s+/i)) {
+    const s = raw.trim().replace(/[.!]+$/, ''); if (!s || /mwst|mehrwertsteuer|umsatzsteuer/i.test(s) && !/€|euro/i.test(s)) continue;
+    const m = /^(?:(\d+(?:[.,]\d+)?)\s*(?:x|mal|×|stück)?\s+)?(.*?\p{L}.*?)\s*(?:\s(?:je|à|á|a|zu|für|mal|kostet|kosten|pro \p{L}+|jeweils|=)\s*)*(\d[\d.]*(?:,\d+)?)\s*(?:€|euro|eur)(?:\s*(?:pro|je|\/)\s*\p{L}+)?(?:\s+(?:mit|inkl\.?|zzgl\.?|plus)\s.*)?$/iu.exec(s);
+    const price = m && amount(m[3]), n = m && (m[1] ? amount(m[1]) : 1); if (!m || price == null || n == null || /\d\s*(€|euro)/i.test(m[2])) return null;
+    if (n !== 1 && !/(^|\s)(je|jeweils|à|á|mal|pro)(\s|$)|\/\s*\p{L}/iu.test(s.slice(m[1].length))) return { unclear: s };
+    const name = m[2].trim().replace(/\s+(je|à|á|zu|für|kostet|kosten|jeweils)$/i, ''); rows.push([name[0].toUpperCase() + name.slice(1), n, price]);
+  }
+  if (!rows.length) return null;
+  const end = rows.length + 1, out = rows.map((r, i) => [...r, `=B${i + 2}*C${i + 2}`]);
+  if (vat) out.push(['Zwischensumme', '', '', `=SUM(D2:D${end})`], [`MwSt ${rate} %`, '', '', `=D${end + 1}*${rate}/100`], ['Gesamt', '', '', `=D${end + 1}+D${end + 2}`]); else out.push(['Gesamt', '', '', `=SUM(D2:D${end})`]);
+  return { who, vat, t: { cols: ['Position', 'Menge', 'Einzelpreis €', 'Summe €'], rows: out } };
+}
+const extra = (t, v, y) => isTotal(t, y) || /^(zwischensumme|gesamt|summe|total|netto|brutto|mwst|ust|umsatzsteuer|mehrwertsteuer)\b/i.test(String(v[y].find(x => x !== '') ?? '')); // sums must not be counted again
+function mergeTables(list) { // every table below the other, same columns together, with the calculated values
+  const cols = ['Quelle'], keys = ['']; const rows = []; let cut = 0;
+  for (const { title, t } of list) {
+    const v = calc(t), seen = {}, at = t.cols.map((c, i) => { let k = low(c) || 'spalte ' + i; seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += ' ' + seen[k]; let x = keys.indexOf(k, 1); if (x < 0) { x = cols.length; cols.push(c || 'Spalte'); keys.push(k); } return x; });
+    v.forEach((r, y) => { if (extra(t, v, y) || r.every(x => x === '')) return; if (rows.length >= 3000) return cut++; const o = [title]; r.forEach((x, i) => o[at[i]] = x?.err ? '' : x); rows.push(o); });
+  }
+  return { t: { cols: cols.slice(0, 40), rows: rows.map(r => cols.slice(0, 40).map((_, i) => r[i] ?? '')) }, cut, lost: Math.max(0, cols.length - 40) };
+}
+function overview(title, t) { // a table in a few exact sentences
+  const v = calc(t), ys = v.map((_, y) => y).filter(y => !extra(t, v, y) && v[y].some(x => x !== '')), out = [`**${title}**: ${ys.length} ${ys.length === 1 ? 'Eintrag' : 'Einträge'}`];
+  t.cols.forEach((c, i) => {
+    const x = ys.map(y => v[y][i]).filter(z => z !== '' && !z?.err), n = x.filter(z => typeof z === 'number'); if (!x.length || /(^| )(nr|id|nummer|plz|telefon|jahr)( |$)/.test(low(c))) return;
+    const f = z => show(Math.round(z * 100) / 100, c) + (euro(c) ? ' €' : ''), name = c.replace(/\s*€/, '');
+    if (n.length === x.length) out.push(/preis/i.test(c) || n.length === 1 ? `- ${name}: ${n.length === 1 ? f(n[0]) : `von ${f(n.reduce((a, b) => Math.min(a, b)))} bis ${f(n.reduce((a, b) => Math.max(a, b)))}, im Schnitt ${f(n.reduce((a, b) => a + b, 0) / n.length)}`}` : `- ${name}: zusammen ${f(n.reduce((a, b) => a + b, 0))}, im Schnitt ${f(n.reduce((a, b) => a + b, 0) / n.length)}, höchster Wert ${f(n.reduce((a, b) => Math.max(a, b)))}`);
+    else { const m = new Map(); for (const z of x) m.set(String(z), (m.get(String(z)) || 0) + 1); if (m.size <= Math.max(3, x.length / 2)) out.push(`- ${name}: ${[...m].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, a]) => `${k} (${a}×)`).join(', ')}${m.size > 4 ? ` und ${m.size - 4} weitere` : ''}`); }
+  });
+  return out.join('\n');
+}
+function lesson(q) { // what Juno shall keep for good
+  const m = /^\s*(?:bitte\s+)?(?:merk\w*(?:\s+(?:dir|es dir))?|lern\w*|denk(?:e)? (?:immer )?(?:dran|daran)|vergiss nicht)(?:\s+(?:bitte|mal))?[,: ]+(?:dass\s+)?(.{3,})$/is.exec(q), n = m ? m[1].trim() : /^\s*(ab jetzt|ab sofort|in zukunft|nächstes mal|künftig)\b.{4,}/is.test(q) ? q.trim() : '';
+  return !n || /\?$/.test(n) ? null : /passwort|kennwort|\bpin\b|\biban\b|kreditkarte|\btan\b/i.test(n) ? { secret: true } : { note: n[0].toUpperCase() + n.slice(1, 500) };
+}
+const wants = {
+  merge: q => /(zusammenf(ü|ue)hr|zusammenleg|in eine(r)? (große|einzige|gemeinsame)?\s*(excel-?)?tabelle|große\s+(excel-?)?tabelle (über|aus|von|mit) all|alle\s+(excel-?)?(tabellen|dateien|excel\w*)\s+(zusammen|in eine)|kombinier\w* .*tabellen)/i.test(q),
+  sum: q => /fass\w*\b.*\bzusammen|zusammenfassung|überblick (über|von)|gib.*überblick/i.test(q),
+  mail: q => /(beantwort|antwort|schreib|mach|formulier|erstell|verfass).{0,60}\b(e-?)?mails?\b|\b(e-?)?mail\b.{0,40}(beantwort|antwort|schreib)|^(antwort|beantworte) .{0,30}(kunde|nachricht)/i.test(q) && !/^\s*(was|wie|warum|wieso|wer|wann|wo)\b/i.test(q),
+};
+function readMail(out, q) { // the model's answer -> the parts of an e-mail; the address only ever comes from the person
+  const s = out.replace(/```\w*/g, '').trim(), m = /^\**\s*betreff\**\s*:\**\s*(.+)$/im.exec(s);
+  return { an: (/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(q) || [''])[0], betreff: (m ? m[1] : 'Ihre Anfrage').replace(/\*/g, '').trim().slice(0, 150), text: (m ? s.slice(m.index + m[0].length) : s).replace(/\*\*/g, '').trim() };
+}
+const plain = s => s.replace(/^#+\s*/gm, '').replace(/\*\*|__|`/g, '').replace(/^\s*[-*]\s+/gm, '- ').trim();
+function tableText(t) { const v = calc(t); return v.filter(r => r.some(x => x !== '')).map(r => r.map((x, i) => x === '' || x?.err ? '' : `${/^(position|artikel|name)$/i.test(t.cols[i]) ? '' : t.cols[i].replace(/\s*€/, '') + ': '}${show(x, t.cols[i])}${euro(t.cols[i]) ? ' €' : ''}`).filter(Boolean).join(', ')).join('\n'); }
+// </logic4>

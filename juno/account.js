@@ -23,7 +23,9 @@
       go(); document.addEventListener('visibilitychange', go); addEventListener('online', go);
     },
   }) };
-  window.JUNO_CLOUD = { db, user: { id: async () => (await me)?.id } };
+  // the online brain; the key stays on the server, only signed-in people get an answer
+  const ai = async (body, signal) => { const t = (await sb.auth.getSession()).data.session?.access_token; if (!t) throw Error('signed out'); const r = await fetch(API + '/functions/v1/juno-ai', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', apikey: PUB, Authorization: 'Bearer ' + t }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error('http ' + r.status), { status: r.status, wait: Number(j.wait) || 0 }); return j; };
+  window.JUNO_AI = ai; window.JUNO_CLOUD = { db, user: { id: async () => (await me)?.id } };
   const root = document.documentElement, ls = { get: k => { try { return localStorage.getItem('juno.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('juno.' + k) : localStorage.setItem('juno.' + k, v); } catch {} } };
   const inside = () => !!ls.get('auth'); // also true offline, when the session cannot be renewed right now
   if (!inside()) root.classList.add('locked');
