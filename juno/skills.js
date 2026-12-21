@@ -76,4 +76,34 @@ function readMail(out, q) { // the model's answer -> the parts of an e-mail; the
 }
 const plain = s => s.replace(/^#+\s*/gm, '').replace(/\*\*|__|`/g, '').replace(/^\s*[-*]\s+/gm, '- ').trim();
 function tableText(t) { const v = calc(t); return v.filter(r => r.some(x => x !== '')).map(r => r.map((x, i) => x === '' || x?.err ? '' : `${/^(position|artikel|name)$/i.test(t.cols[i]) ? '' : t.cols[i].replace(/\s*€/, '') + ': '}${show(x, t.cols[i])}${euro(t.cols[i]) ? ' €' : ''}`).filter(Boolean).join(', ')).join('\n'); }
+// ---- typing mistakes: an unknown word becomes the most likely known one
+const TERMS = 'mach mache schreib schreibe erstelle erstell sortiere sortier lösche lösch tabelle tabellen spalte spalten zeile zeilen summe angebot preisangebot kostenvoranschlag rechnung mail mails email webseite website schrift schriftart schreibschrift andere anderen übersetze übersetzen zusammen zusammenfassen zusammenfassung zusammenfügen erkläre erklär beantworte antworte merk wetter kunde kunden preis preise plan wochenplan datei dateien excel diagramm gesamt bezahlt offen auto termin euro mwst mehrwertsteuer kyrillisch griechisch'.split(' ');
+const KEYS = ['1234567890ß', 'qwertzuiopü', 'asdfghjklöä', 'yxcvbnm'], SPOT = {}; KEYS.forEach((r, y) => [...r].forEach((c, x) => SPOT[c] = [x + y * .4, y]));
+const near = (a, b) => { const p = SPOT[a], q = SPOT[b]; return !!p && !!q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.6; }, bare = { ä: 'a', ö: 'o', ü: 'u', ß: 's' };
+function slip(a, b, max) { // how far a typed word is from a real one; a neighbouring key, swapped or doubled letters count less
+  let p2 = null, p = [0]; for (let y = 1; y <= b.length; y++) p[y] = y;
+  for (let x = 1; x <= a.length; x++) {
+    const q = [x]; let low = x;
+    for (let y = 1; y <= b.length; y++) {
+      const s = a[x - 1], t = b[y - 1], c = s === t ? 0 : bare[s] === t || bare[t] === s ? .3 : near(s, t) ? .6 : 1;
+      q[y] = Math.min(p[y - 1] + c, p[y] + (s === a[x - 2] || near(s, a[x - 2]) || near(s, a[x]) ? .7 : 1), q[y - 1] + (t === b[y - 2] ? .5 : .75), x > 1 && y > 1 && s === b[y - 2] && a[x - 2] === t ? p2[y - 2] + .6 : 99); low = Math.min(low, q[y]);
+    }
+    if (low > max) return 99; p2 = p; p = q;
+  }
+  return p[b.length];
+}
+let RANK = null;
+function mend(q, extra = [], words = typeof WORDS === 'undefined' ? [] : WORDS) { // -> the sentence as it was meant; names, quotes, addresses and pasted text stay as they are
+  if (q.length > 300 || !words.length) return q;
+  RANK ||= new Map(words.map((w, i) => [w, i])); const own = new Set([...TERMS, ...extra.flatMap(x => String(x).toLowerCase().split(/[^a-zäöüß]+/)).filter(x => x.length > 2)]);
+  const end = q.search(/:\s|\n/), head = end < 0 ? q : q.slice(0, end), tail = end < 0 ? '' : q.slice(end);
+  return head.replace(/[„“"][^“”"]*[“”"]|\S*[@/\\\d]\S*|\p{L}+/gu, (w, at) => {
+    const l = w.toLowerCase(); if (!/^[a-zäöüß]{3,24}$/.test(l) || RANK.has(l) || own.has(l)) return w;
+    const name = w[0] !== l[0] && at > 0 && !/[.!?]\s*$/.test(head.slice(0, at)), max = l.length < 4 ? .7 : l.length < 6 ? 1.3 : l.length < 9 ? 1.9 : 2.3; let best = '', score = 99;
+    const look = (c, bonus) => { if (Math.abs(c.length - l.length) > 2) return; const d = slip(l, c, max); if (d <= max && d + bonus < score) { score = d + bonus; best = c; } };
+    for (const c of own) look(c, -.6);
+    if (!name) words.forEach((c, i) => look(c, Math.log(i + 1) / Math.log(words.length) * .8)); // a capital letter may be a name, so it only becomes one of Juno's own words
+    if (!best) return w; return w[0] !== l[0] ? best[0].toUpperCase() + best.slice(1) : best;
+  }) + tail;
+}
 // </logic4>

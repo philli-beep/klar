@@ -27,4 +27,10 @@ assert.match(K.overview('x', a), /2 Einträge[\s\S]*zusammen 30,00 €/);
 assert.equal(K.lesson('Merk dir, dass ich freitags nicht arbeite').note, 'Ich freitags nicht arbeite'); assert.ok(K.lesson('merk dir mein Passwort ist x').secret); assert.equal(K.lesson('Was ist Lernen?'), null); assert.match(K.lesson('Ab jetzt duze alle Kunden').note, /^Ab jetzt/);
 assert.ok(K.wants.merge('mach eine große Tabelle über alles')); assert.ok(K.wants.sum('fass das mal zusammen')); assert.ok(K.wants.mail('Antworte auf diese Mail: Hallo')); assert.ok(!K.wants.mail('Was ist eine E-Mail?'));
 assert.deepEqual(K.readMail('Betreff: Ihr Auftrag\n\nHallo', 'an max@firma.de'), { an: 'max@firma.de', betreff: 'Ihr Auftrag', text: 'Hallo' });
+// typing mistakes
+const W = new Function(readFileSync(new URL('words.js', import.meta.url), 'utf8') + '; return WORDS;')();
+const M = new Function(app.slice(app.indexOf('const colName ='), app.indexOf('function norm(o)')) + sheet.slice(sheet.indexOf('// <logic3>'), sheet.indexOf('// </logic3>')) + sk + '; return mend;')();
+for (const [a, b] of [['mach eine tabele für kunden', 'mach eine tabelle für kunden'], ['lösh alle die bezalt sind', 'lösch alle die bezahlt sind'], ['sotier nach datum', 'sortier nach datum'], ['wie hoch ist der eifelturm', 'wie hoch ist der eiffelturm'], ['wer hat das telefohn erfunden', 'wer hat das telefon erfunden'],
+  ['schreib eine mail an Herrn Czerny', 'schreib eine mail an Herrn Czerny'], ['Was ist Minecraft?', 'Was ist Minecraft?'], ['schreib an kaya@firma.de', 'schreib an kaya@firma.de'], ['mach ein angebit für Kaya: 3 Fenstr je 5€', 'mach ein angebot für Kaya: 3 Fenstr je 5€'], ['schreib „suto“ in schrift', 'schreib „suto“ in schrift']]) assert.equal(M(a, [], W), b);
+assert.equal(K.fonts(M('schreib mir suto auf eirnr anden scheft', [], W)).word, 'auto'); assert.match(M('mach das er auch flache wörter cersteht', [], W), /versteht$/);
 console.log('ok');

@@ -97,7 +97,8 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   async function wiki(words, signal) {
     const get = async w => Object.values((await json('https://de.wikipedia.org/w/api.php?' + new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: w, gsrlimit: 3, prop: 'extracts', exintro: 1, explaintext: 1, exlimit: 3, format: 'json', origin: '*' }), signal)).query?.pages || {}).filter(p => p.extract).sort((a, b) => a.index - b.index);
     let l = await get(words); if (!l.length && / /.test(words)) l = await get(words.split(' ').sort((a, b) => b.length - a.length)[0]);
-    const key = words.toLowerCase().split(' ').filter(x => x.length > 3).map(x => x.slice(0, 6)); l = l.filter(p => !key.length || key.some(k => (p.title + ' ' + p.extract).toLowerCase().includes(k))); // the search also returns pages that only mention a word far down
+    if (!l.length) l = await get(words.split(' ').map(w => w.length > 4 ? w + '~2' : w).join(' ')); // also finds words that are written wrong
+    const key = words.toLowerCase().split(' ').filter(x => x.length > 3).map(x => x.slice(0, 4)); l = l.filter(p => !key.length || key.some(k => (p.title + ' ' + p.extract).toLowerCase().includes(k))); // the search also returns pages that only mention a word far down
     return l.map(p => ({ title: 'Wikipedia: ' + p.title, url: 'https://de.wikipedia.org/wiki/' + encodeURIComponent(p.title.replace(/ /g, '_')), text: `${p.title}: ${p.extract.slice(0, 1100)}` }));
   }
   // shortcut: Open-Meteo is free for private use only, take their paid plan before Juno earns money
@@ -140,7 +141,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   const sample = async (input, o) => {
     const want = o.modelTier === 'complex' ? 'big' : 'small', run = async (m, x) => { if (!w || size !== want) await setup(want); return runNow(m, x); }; // working on a table needs no model, so it is only loaded when it is really used
     if (o.signal?.aborted) throw { code: 'cancelled' };
-    const { file, cust, mem, status } = o.about || {}, past = input.slice(1), q = past.at(-1).content, day = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const { file, cust, mem, status } = o.about || {}, past = input.slice(1), raw = past.at(-1).content, q = mend(raw, [...all('cust').map(c => c.title), ...(file?.type === 'table' ? [describe(table(JSON.parse(file.data)))] : [])]), day = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const about = `Heutiges Datum, nur wenn es gebraucht wird: ${day}.${mem ? ` Über die Person: ${mem.slice(-1500)}` : ''}${cust ? ` Es geht um den Kunden ${cust.title}. Notizen: ${cust.info.slice(0, 800) || 'keine'}` : ''}`, src = past.map(m => m.content).join(' ') + (cust?.info || '') + (mem || '') + (file?.data || '');
     const tool = n => o.tools.find(t => t.name === n), who = cust?.title || all('cust').find(k => q.toLowerCase().includes(k.title.toLowerCase()))?.title || (/kund\w*\s+([A-ZÄÖÜ][\wäöüß&.-]+)/.exec(q) || [])[1];
     const kind = file && file.type !== 'svg' && !/^\s*(was|wie|warum|wieso|wer|wann|wo)\b/i.test(q) ? (file.type === 'table' ? intent(q) : file.type === 'html' ? 'web' : 'text') : intent(q), end = text => { o.onText({ text }); return { text, truncated: false }; };
@@ -155,7 +156,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
     }
     const learn = lesson(q); if (learn?.secret) return end('Passwörter und Bankdaten merke ich mir nicht, das wäre nicht sicher.');
     if (learn) { try { await tool('merke_ueber_mich').execute({ angabe: learn.note }); return end('Das habe ich mir gemerkt und denke ab jetzt daran. Unter „Konto“ kannst du alles ansehen und ändern, was ich weiß.'); } catch (e) { return end(e.message); } }
-    const fo = fonts(q); if (fo) return end(fo.list.length === 1 ? fo.list[0][1] : fo.list.map(([n, t]) => `- **${n}:** ${t}`).join('\n'));
+    const fo = fonts(q); if (fo) return end((raw.toLowerCase().includes(fo.word.toLowerCase()) ? '' : `Ich habe „${fo.word}“ verstanden:\n\n`) + (fo.list.length === 1 ? fo.list[0][1] : fo.list.map(([n, t]) => `- **${n}:** ${t}`).join('\n')));
     const of = file ? null : offer(q); if (of?.unclear) return end(`Gilt der Preis bei „${of.unclear}“ pro Stück oder zusammen? Schreib es mit „je“, zum Beispiel „3 Fenster je 80 €“, dann rechne ich das Angebot aus.`);
     if (of) { await tool('speichere_tabelle').execute({ titel: `Angebot ${of.who}`.trim(), kunde: of.who || who, spalten: of.t.cols, zeilen: of.t.rows }); return end(`Das Angebot ist fertig: **${show(calc(table(of.t)).at(-1)[3], '€')} €** gesamt${of.vat ? ' mit MwSt' : ', ohne MwSt gerechnet'}. Öffne es und tipp auf „Als E-Mail“, dann prüfst du die Mail und sendest sie selbst.`); }
     const read = f => ({ title: f.title, t: table(JSON.parse(f.data)) }), here = [...new Set((chat()?.msgs || []).flatMap(m => m.f))].map(i => get(i, 'file')).filter(f => f?.type === 'table');
@@ -224,7 +225,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
     const words = file || cust ? '' : topic(q); let found = [];
     if (words) { status?.('Schlägt nach'); found = await wiki(words, o.signal).catch(() => []); if (o.signal?.aborted) throw { code: 'cancelled' }; }
     const out = await run([{ role: 'system', content: `Du bist Juno, eine eigene KI, die direkt auf dem Gerät läuft. Antworte in der Sprache der Person, freundlich, klar und kurz, das Wichtigste zuerst. Die Person schreibt oft mit Tippfehlern. Du kennst keine aktuellen Nachrichten und Preise. Wenn du etwas nicht sicher weißt, sag das ehrlich. ${about}${file?.type === 'table' ? ` Die Person hat gerade die Tabelle „${file.title}“ offen. ${describe(table(JSON.parse(file.data))).slice(0, 900)}` : ''}${found.length ? ` Nutze für Fakten nur diese Auszüge aus Wikipedia, wenn sie zur Frage passen. Steht die Antwort nicht darin, sag, dass du es nicht sicher weißt.\n\n${found.map(f => f.text).join('\n\n')}` : ''}` },
-      ...past.slice(-5).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 5000 : 800) }))], { max: 900, warm: found.length ? .1 : .4, on: text => text.trim() && o.onText({ text }), signal: o.signal });
+      ...past.slice(-5).map((m, i, a) => ({ role: m.role, content: i === a.length - 1 ? q.slice(0, 5000) : m.content.slice(0, 800) }))], { max: 900, warm: found.length ? .1 : .4, on: text => text.trim() && o.onText({ text }), signal: o.signal });
     if (!out.trim()) throw { code: 'empty_completion' }; return { text: out, truncated: false, sources: found.slice(0, 2) };
   };
   sample.limits = async () => ({ tools: { maxCount: 9 } });
