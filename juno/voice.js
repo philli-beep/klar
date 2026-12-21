@@ -21,7 +21,7 @@ function pickVoice(all, man) { // the best German voice of that kind; where the 
 const Voice = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, syn = window.speechSynthesis, d = () => $('voice');
   let mode = 'idle', rec = null, on = false, level = 0, mute = false, raf = 0, run = 0, keep = null, heard = '';
-  const TEXT = { idle: 'Tippen und sprechen', listen: 'Ich höre zu', think: 'Einen Moment', speak: '' };
+  const TEXT = { idle: 'Tipp auf die Kugel', listen: '', think: '', speak: '' };
   const set = m => { mode = m; $('vS').textContent = mute && m !== 'think' && m !== 'speak' ? 'Stumm' : TEXT[m]; $('vOrb').setAttribute('aria-label', TEXT[m] || 'Unterbrechen'); };
   const typed = why => { set('idle'); $('vS').textContent = why; $('vF').hidden = false; };
   function listen() {
@@ -34,17 +34,26 @@ const Voice = (() => {
   }
   const stopRec = () => { const r = rec; rec = null; try { r?.abort(); } catch {} };
   async function act(q) {
-    if (!q || !on) return; stopRec(); const my = ++run; set('think'); $('vT').textContent = q; $('vA').textContent = ''; $('vO').hidden = true;
+    if (!q || !on) return; stopRec(); const my = ++run; set('think'); again = ''; $('vT').textContent = q; $('vO').hidden = true;
     if (/^(stopp?|ende|schließen|tschüss|danke,? (das war's|das wars|tschüss))[.!]?$/i.test(q)) return close(d());
-    if (view !== 'chat') go('chat'); if (ctl) { ctl.abort(); await new Promise(f => setTimeout(f, 300)); } $('q').value = q; size(); say(''); await send(); if (!on || my !== run) return;
-    const m = chat()?.msgs.at(-1), t = m?.r === 'ai' ? m.t : $('say').textContent || 'Das hat nicht geklappt.'; $('vA').replaceChildren(md(t)); $('vA').scrollTop = 0; const f = m?.r === 'ai' && get(m.f.at(-1), 'file'); $('vO').hidden = !f; $('vO').onclick = () => { close(d()); openFile(f.id); };
+    if (view !== 'chat') go('chat'); if (ctl) { ctl.abort(); await new Promise(f => setTimeout(f, 300)); } $('q').value = q; size(); say(''); window.JUNO_VOICE = true; try { await send(); } finally { window.JUNO_VOICE = false; } if (!on || my !== run) return;
+    const m = chat()?.msgs.at(-1), t = m?.r === 'ai' ? m.t : $('say').textContent || 'Das hat nicht geklappt.'; const f = m?.r === 'ai' && get(m.f.at(-1), 'file'); $('vO').hidden = !f; $('vO').onclick = () => { close(d()); openFile(f.id); };
     speak(aloud(t));
   }
+  const bits = t => (t.match(/[^.!?]+[.!?]*\s*/g) || [t]).reduce((l, x) => { if (l.length && (l.at(-1) + x).length < 160) l[l.length - 1] += x; else l.push(x); return l; }, []).map(x => x.trim()).filter(Boolean); // short pieces: long ones stop half way in some browsers
   function speak(t) {
-    if (!syn || !t) return set('idle'); syn.cancel(); set('speak'); const u = keep = new SpeechSynthesisUtterance(t), man = local.get('voice') === 'm', { voice, pitch } = pickVoice(syn.getVoices(), man); u.lang = 'de-DE'; u.voice = voice; u.pitch = pitch; u.rate = 1.05;
-    u.onboundary = () => level = 1; u.onend = () => { if (on && keep === u && mode === 'speak') document.querySelector('dialog:modal:not(#voice)') ? set('idle') : SR && $('vF').hidden ? listen() : set('idle'); }; u.onerror = () => { if (keep === u && mode === 'speak') set('idle'); }; syn.speak(u);
+    if (!t) return set('idle'); const l = bits(t); if (!syn) { $('vT').textContent = t; return set('idle'); }
+    if (syn.speaking || syn.pending) syn.cancel(); syn.resume?.(); set('speak'); const p = pickVoice(syn.getVoices(), local.get('voice') === 'm'), my = keep = {}; let n = 0, began = false;
+    const next = () => {
+      if (!on || keep !== my) return; if (n >= l.length) { $('vT').textContent = ''; return document.querySelector('dialog:modal:not(#voice)') || mute || !SR || !$('vF').hidden ? set('idle') : setTimeout(() => on && keep === my && mode === 'speak' && listen(), 350); } // a moment of quiet, so Juno does not hear itself
+      const u = new SpeechSynthesisUtterance(l[n]); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = 1.05; my.u = u;
+      u.onstart = () => { began = true; $('vT').textContent = l[n]; }; u.onboundary = () => level = 1; u.onend = () => { n++; next(); }; u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') { n++; next(); } }; syn.speak(u);
+    };
+    setTimeout(next, mode === 'listen' ? 250 : 120);
+    setTimeout(() => { if (on && keep === my && !began) { keep = null; syn.cancel(); $('vT').textContent = t; set('idle'); $('vS').textContent = 'Tipp auf die Kugel, dann lese ich es vor'; again = t; } }, 3500); // the phone refused to speak without a fresh tap
   }
-  function tap() { if (moved > 12) { moved = 0; return; } if (mute) return setMute(false); if (mode === 'listen') { if (heard) act(heard); else { stopRec(); set('idle'); } } else if (mode === 'think') { run++; ctl?.abort(); set('idle'); } else { keep = null; syn?.cancel(); listen(); } }
+  let again = '';
+  function tap() { if (moved > 12) { moved = 0; return; } if (mute) return setMute(false); if (again && mode === 'idle') { const t = again; again = ''; return speak(t); } if (mode === 'listen') { if (heard) act(heard); else { stopRec(); set('idle'); } } else if (mode === 'think') { run++; ctl?.abort(); set('idle'); } else { keep = null; syn?.cancel(); listen(); } }
   // a ball of pixels: it turns, breathes and ripples with what Juno is doing, and a finger can push it about and spin it
   const N = 1500, B = Array.from({ length: N }, (_, i) => { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996; return { x: Math.cos(a) * r, y, z: Math.sin(a) * r, k: (i * 7919 % 100) / 100, ox: 0, oy: 0, vx: 0, vy: 0 }; });
   let ry = 0, rx = .25, sy = 0, sx = 0, amp = 0, ring = 0, last = 0, px = null, moved = 0;
@@ -67,8 +76,9 @@ const Voice = (() => {
   const sample1 = () => { if (!syn) return toast('Dieses Gerät kann nicht vorlesen.'); const p = pickVoice(syn.getVoices(), local.get('voice') === 'm'), u = keep = new SpeechSynthesisUtterance('Hallo, ich bin Juno. So klinge ich.'); syn.cancel(); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = 1.05; syn.speak(u); };
   const setVoice = v => { local.set('voice', v); $('voF').setAttribute('aria-pressed', v !== 'm'); $('voM').setAttribute('aria-pressed', v === 'm'); };
   function start() {
-    if (on) return; on = true; mute = false; $('vM').setAttribute('aria-pressed', 'false'); for (const p of B) { p.ox = (Math.random() - .5) * 700; p.oy = (Math.random() - .5) * 900; p.vx = p.vy = 0; } // the pixels fly in $('q').blur(); syn?.cancel(); if (syn) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; syn.speak(u); } // iPhones only speak later if a tap started it once
-    root.classList.add('vOn'); look(); $('vA').textContent = $('vT').textContent = ''; $('vO').hidden = true; $('vF').hidden = !!SR; d().showModal(); d().focus(); raf = requestAnimationFrame(paint);
+    if (on) return; on = true; mute = false; $('vM').setAttribute('aria-pressed', 'false'); for (const p of B) { p.ox = (Math.random() - .5) * 700; p.oy = (Math.random() - .5) * 900; p.vx = p.vy = 0; } // the pixels fly in
+    $('q').blur(); syn?.cancel(); if (syn) { const u = new SpeechSynthesisUtterance('.'); u.volume = 0; u.lang = 'de-DE'; syn.speak(u); syn.resume?.(); } // iPhones only speak later if a tap started it once
+    root.classList.add('vOn'); look(); $('vT').textContent = ''; again = ''; $('vO').hidden = true; $('vF').hidden = !!SR; d().showModal(); d().focus(); raf = requestAnimationFrame(paint);
     if (local.get('voiceOk') || !SR) return listen(); set('idle'); ask('Mit Juno sprechen?', 'Dein Gerät wandelt deine Stimme in Text um. Je nach Browser macht das Apple oder Google im Internet. Juno speichert keine Aufnahme, nur den Text im Chat.', () => { local.set('voiceOk', '1'); listen(); }, 'Los geht’s');
   }
   function stop() { if (!on) return; on = false; run++; stopRec(); keep = null; syn?.cancel(); cancelAnimationFrame(raf); root.classList.remove('vOn'); look(); draw(); }
