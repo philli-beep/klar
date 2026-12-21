@@ -1194,7 +1194,7 @@ $('tryNote').onclick = async () => { // the reminder of the evening before, sent
 };
 
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
-const BUILD = '6236298379';
+const BUILD = '56657b3d93';
 let checked = Date.now();
 async function update() {
   if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
@@ -1241,7 +1241,7 @@ $('authForm').onsubmit = async e => {
 function signedIn(user) {
   uid = user.id; loadCache(); sel = today(); stripStart = '';
   $('auth').hidden = true; $('accName').textContent = user.user_metadata?.name || ''; $('accMail').textContent = user.email; $('accAva').textContent = (user.user_metadata?.name || user.email)[0];
-  tab('plan'); render('init'); refresh();
+  tab('klar'); render('init'); refresh(); // the app opens on the chat with Klar
   pushSub().then(s => s && pushOn()).catch(() => {}).then(showPush); // a device that allowed notifications now belongs to this account
 }
 function signedOut() {
