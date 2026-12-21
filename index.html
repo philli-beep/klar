@@ -232,7 +232,7 @@ main{flex:1;padding:12px 0 18px}
 [data-th="dark"]{--c:#000}
 [data-th="night"]{--c:linear-gradient(135deg,#0b1020 50%,#8ab4ff 50%)}
 #v-more{padding-bottom:24px}
-:root.dark .set.danger,:root.night .set.danger{color:#ff453a}
+:root.dark .set.danger,:root.night .set.danger,:root.dark #aMsg.bad,:root.night #aMsg.bad{color:#ff453a}
 .me{display:grid;justify-items:center;gap:3px;padding:28px 0 6px;text-align:center}
 .me .ava{width:76px;height:76px;margin-bottom:10px;background:var(--accent);color:var(--on);font-size:30px}
 .me h1{font:800 24px/1.15 var(--display);overflow-wrap:anywhere}
@@ -247,13 +247,16 @@ main{flex:1;padding:12px 0 18px}
 .auth h1{font:800 34px/1 var(--display);text-align:center}
 .auth .sub{margin-bottom:8px;text-align:center;color:var(--muted)}
 .auth .pill{height:50px;font-size:17px}
-#aMsg{min-height:40px;font-size:14px;color:var(--muted);text-align:center}
+#aMsg{font-size:14px;color:var(--muted);text-align:center}
+#aMsg:empty{display:none}
+#aMsg.bad{color:#d70015;font-weight:600}
 .seg{display:flex;padding:3px;border-radius:12px;background:var(--surface)}
 .seg button{flex:1;height:36px;border-radius:9px;font-size:15px;font-weight:600;color:var(--muted)}
 .seg [aria-selected="true"]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .field{width:100%;height:50px;padding:0 16px;border:0;border-radius:14px;outline:0;background:var(--surface);font-size:17px}
 .field:focus{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ink) 28%,transparent)}
 .field::placeholder{color:var(--muted)}
+.field.bad{box-shadow:0 0 0 1.5px #ff3b30}
 .sec{margin:14px 4px 8px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .ava{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--accent);font:800 16px/1 var(--display);text-transform:uppercase}
 .who{flex:1;min-width:0;display:grid}
@@ -341,8 +344,8 @@ var th=L.getItem('klar.theme');if(/^(rose|blue|green|violet|sunset|dark|night)$/
     <input class="field" id="aMail" name="email" type="email" autocomplete="email" placeholder="E-Mail" required>
     <label class="sr" for="aPass">Passwort</label>
     <input class="field" id="aPass" name="password" type="password" autocomplete="current-password" placeholder="Passwort" required>
-    <button type="submit" class="pill primary" id="aGo">Anmelden</button>
     <p id="aMsg" role="alert"></p>
+    <button type="submit" class="pill primary" id="aGo">Anmelden</button>
   </form>
 </section>
 
@@ -1191,7 +1194,7 @@ $('tryNote').onclick = async () => { // the reminder of the evening before, sent
 };
 
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
-const BUILD = 'dda0255432';
+const BUILD = '9ce8a46aba';
 let checked = Date.now();
 async function update() {
   if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
@@ -1203,7 +1206,8 @@ setInterval(() => document.hidden || render(), 30000); // so heads-ups and check
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // offline start; the app works without it
 // ---- account: sign in or register with e-mail and password
 let signUp = false;
-const authMsg = t => { $('aMsg').textContent = t; };
+const authMsg = (t, bad) => { $('aMsg').textContent = t; $('aMsg').classList.toggle('bad', !!bad); }; // bad: something went wrong, shown in red
+$('aPass').oninput = () => $('aPass').classList.remove('bad');
 function authMode(up) {
   signUp = up; $('aName').hidden = !up;
   $('segIn').setAttribute('aria-selected', !up); $('segUp').setAttribute('aria-selected', up);
@@ -1214,8 +1218,8 @@ $('segIn').onclick = () => authMode(false); $('segUp').onclick = () => authMode(
 $('authForm').onsubmit = async e => {
   e.preventDefault();
   const name = $('aName').value.trim(), email = $('aMail').value.trim().toLowerCase(), password = $('aPass').value;
-  if (signUp && !name) return authMsg('Schreib deinen Namen dazu.');
-  if (password.length < 8) return authMsg('Das Passwort braucht mindestens 8 Zeichen.');
+  if (signUp && !name) return authMsg('Schreib deinen Namen dazu.', true);
+  if (password.length < 8) return authMsg('Das Passwort braucht mindestens 8 Zeichen.', true);
   $('aGo').disabled = true; authMsg('Einen Moment …');
   try {
     if (signUp) { // accounts are made by the server's sign-up function, which checks the input again
@@ -1223,9 +1227,15 @@ $('authForm').onsubmit = async e => {
       if (!r.ok) throw ({ exists: 'Mit dieser E-Mail gibt es schon ein Konto. Tipp oben auf „Anmelden“.', invalid: 'Prüf die E-Mail-Adresse.', weak_password: 'Das Passwort braucht 8 bis 72 Zeichen.', busy: 'Gerade melden sich zu viele an. Versuch es in einer Stunde nochmal.' })[(await r.json().catch(() => ({}))).error] || 'Das hat nicht geklappt. Versuch es nochmal.';
     }
     const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) throw /invalid login/i.test(error.message) ? 'E-Mail oder Passwort stimmt nicht.' : 'Anmelden hat nicht geklappt. Bist du online?';
+    if (error) throw /invalid login/i.test(error.message) ? 'wrong' : 'Anmelden hat nicht geklappt. Bist du online?';
     $('aPass').value = ''; authMsg('');
-  } catch (err) { authMsg(typeof err === 'string' ? err : 'Das hat nicht geklappt. Bist du online?'); }
+  } catch (err) {
+    if (err === 'wrong') { // the server does not say which of the two it was, so neither does the app
+      const p = $('aPass'); p.classList.remove('shake'); void p.offsetWidth; p.classList.add('bad', 'shake');
+      err = 'Falsches Passwort oder falsche E-Mail.';
+    }
+    authMsg(typeof err === 'string' ? err : 'Das hat nicht geklappt. Bist du online?', true);
+  }
   $('aGo').disabled = false;
 };
 function signedIn(user) {
