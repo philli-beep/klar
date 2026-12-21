@@ -24,7 +24,7 @@
     },
   }) };
   // the online brain; the key stays on the server, only signed-in people get an answer
-  const ai = async (body, signal) => { const t = (await sb.auth.getSession()).data.session?.access_token; if (!t) throw Error('signed out'); const r = await fetch(API + '/functions/v1/juno-ai', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', apikey: PUB, Authorization: 'Bearer ' + t }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error('http ' + r.status), { status: r.status, wait: Number(j.wait) || 0 }); return j; };
+  const ai = async (body, signal, fn = 'juno-ai') => { const t = (await sb.auth.getSession()).data.session?.access_token; if (!t) throw Error('signed out'); const r = await fetch(API + '/functions/v1/' + fn, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', apikey: PUB, Authorization: 'Bearer ' + t }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error('http ' + r.status), { status: r.status, wait: Number(j.wait) || 0, code: j.error }); return j; };
   window.JUNO_AI = ai; window.JUNO_CLOUD = { db, user: { id: async () => (await me)?.id } };
   const root = document.documentElement, ls = { get: k => { try { return localStorage.getItem('juno.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('juno.' + k) : localStorage.setItem('juno.' + k, v); } catch {} } };
   const inside = () => !!ls.get('auth'); // also true offline, when the session cannot be renewed right now
@@ -46,7 +46,7 @@
   async function logout() {
     items.filter(i => !i.s).forEach(i => sync(i.id)); await chain;
     if (items.some(i => !i.s)) return toast('Noch nicht alles ist online gespeichert. Geh ins Internet und versuch es nochmal.');
-    await sb?.auth.signOut({ scope: 'local' }).catch(() => {}); for (const k of ['items', 'auth', 'lock', 'lockAsk', 'pkAsk']) ls.set(k, null); location.reload();
+    await sb?.auth.signOut({ scope: 'local' }).catch(() => {}); for (const k of ['items', 'auth', 'lock', 'lockAsk', 'pkAsk', 'mail', 'mailRule']) ls.set(k, null); location.reload();
   }
   window.JUNO_ACC = { inside, passkeys, register, logout };
 
@@ -58,7 +58,7 @@
     $('logout').onclick = logout; $('sideAcc').onclick = () => go('more');
     if (inside()) {
       const user = await me || JSON.parse(ls.get('auth') || '{}').user, n = user?.user_metadata?.name || user?.email || 'Konto';
-      for (const id of ['accAva', 'sideAva']) $(id).textContent = n[0].toUpperCase(); for (const id of ['accName', 'sideName']) $(id).textContent = n; $('accMail').textContent = user?.email || ''; return;
+      $('accAva').textContent = n[0].toUpperCase(); $('accName').textContent = n; $('accMail').textContent = user?.email || ''; return;
     }
     const g = $('gate'); g.oncancel = e => e.preventDefault(); g.onclose = () => g.showModal(); g.showModal(); $('segIn').onclick = () => mode(false); $('segUp').onclick = () => mode(true);
     if (!sb) say('Zum Anmelden brauchst du Internet.', true);

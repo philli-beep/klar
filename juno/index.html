@@ -499,9 +499,6 @@ body{background:var(--page)}
 #gate{background:var(--page)}#gate[open]{animation:none;padding:0 24px;overflow-y:auto}
 .dock::before{width:calc((100% - 10px)/3)}.dock.off::before{opacity:0}
 .side{display:flex;flex-direction:column;padding-bottom:0}.side>*{flex:none}
-.sideAcc{position:sticky;bottom:0;margin:auto -12px 0;width:calc(100% + 24px);min-height:64px;padding:10px 16px max(10px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);background:var(--page);font-size:17px;text-align:left}
-.sideAcc b{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sideAcc i{font-style:normal;color:var(--muted);transform:translateY(-3px)}
 #aMsg:empty{display:none}#aMsg.bad{color:#c50014;font-weight:600}
 .view .field,.view .area{width:100%}
 #photoL[hidden]+label+textarea{padding-left:2px}
@@ -512,6 +509,16 @@ body{background:var(--page)}
 .fBody.web{overflow:hidden;background:#fff}.fBody.web iframe{display:block;width:100%;height:100%;border:0}
 .mailF{display:flex;flex-direction:column;gap:14px;min-height:100%}.mailF label{display:grid;gap:4px;font-size:14px;color:var(--muted)}.mailF input,.mailF textarea{width:100%;padding:12px 14px;border:0;border-radius:12px;outline:0;background:var(--surface);color:var(--ink);font-size:17px;line-height:1.5}.mailF label:last-child{flex:1;grid-template-rows:auto 1fr}.mailF textarea{min-height:260px;resize:none}.mailF :focus{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ink) 30%,transparent)}
 .set.brain .who small{white-space:normal}
+.sideBot{position:sticky;bottom:0;margin:auto -12px 0;padding:34px 20px max(20px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;background:linear-gradient(transparent,var(--page) 55%);pointer-events:none}
+.rnd{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line),var(--lift)}
+.rnd.main{background:var(--ink);color:var(--bg)}
+.rnd svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dock::before{width:calc((100% - 10px)/4)}
+.newM b::after{content:"";display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:#0a84ff}
+#mailTop{display:flex;align-items:center;gap:10px;padding-bottom:14px}#mailTop p{flex:1;min-width:0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.mBody{max-height:44vh;overflow:auto;padding:14px 16px;border-radius:18px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5}
+#mForm,#mBoxOn{display:grid;gap:10px}#mBoxOn[hidden],#mForm[hidden]{display:none}#mTip,#mMsg,.hint{font-size:14px;color:var(--muted)}#mMsg:empty{display:none}
+#cfD{white-space:pre-line;max-height:46vh;overflow:auto}
 /* projects at the right: a drawer on a phone, docked beside the chat on a wide screen */
 #file[open],#proj[open]{animation:fromR .35s var(--ease)}
 @keyframes fromR{from{transform:translateX(100%)}}
@@ -534,15 +541,15 @@ body{background:var(--page)}
 <body>
 <div id="edge" aria-hidden="true"></div>
 <script src="../supabase.js"></script>
-<script src="account.js?v=6"></script>
+<script src="account.js?v=7"></script>
 <script src="lock.js?v=5"></script>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 21 21"><path class="hook" pathLength="1" d="M14 10v4.5a3.5 3.5 0 0 1-7 0"/><circle class="dot" cx="14" cy="5.6" r="1.7"/></svg><b><span>uno</span></b></div>
 
 <aside class="side" id="side" aria-label="Menü">
   <div class="sideTop"><label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4 4"/></svg><span class="sr">Chats durchsuchen</span><input id="find" type="search" placeholder="Suchen" autocomplete="off"></label>
-  <button type="button" class="ib" id="newChat2" aria-label="Neuer Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500H8A3.500 3.500 0 0 0 4.500 8v8A3.500 3.500 0 0 0 8 19.500h8a3.500 3.500 0 0 0 3.500-3.500v-4"/><path d="M10 14l.6-2.800 7.200-7.200a1.550 1.550 0 0 1 2.200 2.200l-7.200 7.200z"/></svg></button></div>
+</div>
   <div id="histList"></div>
-  <button type="button" class="sideAcc" id="sideAcc" aria-label="Konto und Einstellungen"><span class="ava" id="sideAva"></span><b id="sideName"></b><i aria-hidden="true">⌄</i></button>
+  <div class="sideBot"><button type="button" class="rnd" id="sideAcc" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.200 3.500h3.600l.6 2.400 1.900 1.100 2.400-.7 1.800 3.100-1.800 1.700v2.200l1.800 1.700-1.800 3.100-2.400-.7-1.900 1.100-.6 2.400h-3.600l-.6-2.400-1.900-1.100-2.400.7-1.800-3.100 1.800-1.700v-2.200L3.500 9.400l1.800-3.100 2.400.7 1.900-1.100z"/></svg></button><button type="button" class="rnd main" id="newChat2" aria-label="Neuer Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500H8A3.500 3.500 0 0 0 4.500 8v8A3.500 3.500 0 0 0 8 19.500h8a3.500 3.500 0 0 0 3.500-3.500v-4"/><path d="M10 14l.6-2.800 7.200-7.200a1.550 1.550 0 0 1 2.200 2.200l-7.200 7.200z"/></svg></button></div>
 </aside>
 
 <div class="app" id="app">
@@ -589,6 +596,12 @@ body{background:var(--page)}
   <div id="fileList"></div>
 </div></section>
 
+<section class="view" id="v-mail" hidden><div class="scroll">
+  <div id="mailOn" class="accF"><h2>Deine E-Mails in Juno</h2><p>Juno liest neue Mails, schreibt Antworten und Angebote. Du gibst alles frei.</p><button type="button" class="pill primary" id="mailCon">Postfach verbinden</button></div>
+  <div id="mailTop" hidden><p id="mailInfo" role="status"></p><button type="button" class="pill" id="mailNew">Neu laden</button></div>
+  <div id="mailList"></div>
+</div></section>
+
 <section class="view" id="v-cust" hidden><div class="scroll">
   <form class="addF" id="custForm" autocomplete="off"><label class="sr" for="custNew">Name des Kunden</label><input class="field" id="custNew" maxlength="80" placeholder="Neuer Kunde"><button class="pill primary">Anlegen</button></form>
   <div id="custList"></div>
@@ -596,6 +609,17 @@ body{background:var(--page)}
 
 <section class="view" id="v-more" hidden><div class="scroll">
   <div class="card acc"><span class="ava" id="accAva"></span><span class="who"><b id="accName"></b><small id="accMail"></small></span><button type="button" class="pill" id="logout">Abmelden</button></div>
+  <p class="sec">E-Mails</p>
+  <div id="mBox"><form id="mForm" autocomplete="off">
+    <label class="sr" for="mP">Anbieter</label><select class="field" id="mP"></select>
+    <label class="sr" for="mU">E-Mail-Adresse</label><input class="field" id="mU" type="email" placeholder="Deine E-Mail-Adresse" autocomplete="off" required>
+    <label class="sr" for="mW">App-Passwort</label><input class="field" id="mW" type="password" placeholder="App-Passwort" autocomplete="off" required>
+    <p id="mTip"></p><p id="mMsg" role="alert"></p><button class="pill primary wide" id="mGo">Verbinden</button>
+    <p class="hint">Das App-Passwort bleibt auf diesem Gerät. Zum Lesen und Senden geht es kurz verschlüsselt über Junos Server, dort wird es nicht gespeichert.</p>
+  </form></div>
+  <div id="mBoxOn" hidden><div class="card"><div class="set"><span class="who"><b id="mWho"></b><small id="mState"></small></span><button type="button" class="pill" id="mOff">Trennen</button></div>
+    <div class="set"><span class="who"><b>Eingang bestätigen</b><small id="mRn"></small></span><button type="button" class="pill" id="mRoff">Aus</button><button type="button" class="pill" id="mR5">Nächste 5</button></div></div>
+    <label class="hint" for="mRt">Text der Bestätigung</label><textarea class="field area" id="mRt" maxlength="2000"></textarea></div>
   <p class="sec">Aussehen</p>
   <div class="seg"><button type="button" id="lookL">Hell</button><button type="button" id="lookD">Dunkel</button></div>
   <div id="lockBox" hidden><p class="sec">Sicherheit</p>
@@ -610,6 +634,7 @@ body{background:var(--page)}
 <nav class="dock" id="dock" aria-label="Bereiche">
   <button type="button" data-v="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v8a2.500 2.500 0 0 1-2.500 2.500H10l-4.500 3.500V17A2 2 0 0 1 4 14.500z"/></svg>Chat</button>
   <button type="button" data-v="files"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="4"/><path d="M3.500 10h17M9.500 10v9.500"/></svg>Projekte</button>
+  <button type="button" data-v="mail"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5.500" width="17" height="13" rx="3"/><path d="M4 7.500l8 6 8-6"/></svg>E-Mails</button>
   <button type="button" data-v="cust"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="7.500" width="17" height="12" rx="3"/><path d="M9 7.500V6a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 15 6v1.500M3.500 12.500h17"/></svg>Kunden</button>
 </nav>
 <button type="button" id="scrim" aria-label="Menü schließen" tabindex="-1"></button>
@@ -676,6 +701,12 @@ body{background:var(--page)}
   <div class="fBody" id="fBody"></div>
 </dialog>
 
+<dialog class="sheet" id="ms" aria-labelledby="msT"><div class="sheetIn">
+  <div class="sheetTop"><h2 id="msT"></h2><button type="button" class="pill" data-close>Fertig</button></div><p class="hint" id="msF"></p>
+  <div class="mBody" id="msB" tabindex="0"></div><div id="msA"></div>
+  <button type="button" class="pill primary wide" id="msR">Mit Juno antworten</button><button type="button" class="pill wide" id="msO">Angebot machen</button>
+</div></dialog>
+
 <dialog class="sheet confirm" id="cf" aria-labelledby="cfT"><div class="sheetIn">
   <h2 id="cfT"></h2><p id="cfD"></p>
   <button type="button" class="pill danger" id="cfYes">Löschen</button><button type="button" class="pill" id="cfNo">Abbrechen</button>
@@ -684,7 +715,8 @@ body{background:var(--page)}
 <script src="sheet.js?v=6"></script>
 <script src="words.js?v=1"></script>
 <script src="skills.js?v=2"></script>
-<script src="local.js?v=9"></script>
+<script src="mail.js?v=1"></script>
+<script src="local.js?v=10"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -887,9 +919,10 @@ function draw() {
       w.append(el('b', '', c.title), el('small', '', n === 1 ? '1 Datei' : n + ' Dateien')); b.append(el('span', 'ava', c.title[0]), w, el('span', 'go2', '›')); b.onclick = () => openCust(c.id); return b;
     }))] : [el('p', 'none', 'Noch keine Kunden.')]));
   }
-  $('chatT').textContent = { files: 'Projekte', cust: 'Kunden', more: window.JUNO_OWN ? 'Konto' : 'Mehr' }[view] || ''; $('mode').hidden = view !== 'chat';
+  $('chatT').textContent = { files: 'Projekte', cust: 'Kunden', mail: 'E-Mails', more: 'Einstellungen' }[view] || ''; $('mode').hidden = view !== 'chat';
   if (document.activeElement !== $('mem')) $('mem').value = get('mem')?.info || '';
   if (view === 'chat') drawChat();
+  if (view === 'mail') JunoMail.list();
   drawHist();
   if ($('proj').open) drawProj();
   if ($('file').open && !document.activeElement.matches('#file input,#file textarea')) cur() ? drawFile() : close($('file')); // beside the chat it stays open while Juno changes it
@@ -1135,7 +1168,7 @@ function openCust(id) {
 // ---- one file, full screen
 const cur = () => get(fileId, 'file'), tab = () => { try { return table(JSON.parse(cur().data)); } catch { return null; } };
 const write = t => { const f = cur(); f.data = typeof t === 'string' ? t : JSON.stringify(t); put(f); };
-const mail = f => { let m = {}; try { m = JSON.parse(f.data) || {}; } catch {} return { an: String(m.an || ''), betreff: String(m.betreff || ''), text: String(m.text || '') }; };
+const mail = f => { let m = {}; try { m = JSON.parse(f.data) || {}; } catch {} return { an: String(m.an || ''), betreff: String(m.betreff || ''), text: String(m.text || ''), datei: String(m.datei || ''), gesendet: Number(m.gesendet) || 0 }; };
 function openFile(id) {
   $('fA')?.save(); if (split.matches && $('cust').open) close($('cust'));
   fileId = id; shown = 300; if (!cur()) return; editing = false; $('fMsg').hidden = true; drawFile(); openPanel($('file')); $('fBody').scrollTo(0, 0);
@@ -1160,8 +1193,9 @@ function drawFile() {
     if (b.firstChild?.srcdoc === code) return; const w = el('iframe'); w.title = f.title; w.setAttribute('sandbox', 'allow-scripts'); w.srcdoc = code; return b.replaceChildren(w);
   }
   if (f.type === 'mail') {
-    const m = mail(f), box = el('div', 'mailF'), one = (k, label, type) => { const l = el('label', '', label), i = el(k === 'text' ? 'textarea' : 'input'); if (type) i.type = type; i.value = m[k]; i.dataset.m = k; i.oninput = () => { const n = get(f.id); if (n) { n.data = JSON.stringify({ ...mail(n), [k]: i.value }); clearTimeout(i.t); i.t = setTimeout(() => put(n), 500); } }; l.append(i); return l; };
-    box.append(one('an', 'An', 'email'), one('betreff', 'Betreff', 'text'), one('text', 'Nachricht')); return b.replaceChildren(box);
+    const m = mail(f), box = el('div', 'mailF'), one = (k, label, type) => { const l = el('label', '', label), i = el(k === 'text' ? 'textarea' : 'input'); if (type) i.type = type; i.value = m[k]; i.dataset.m = k; i.oninput = () => { const n = get(f.id); if (n) { n.data = JSON.stringify({ ...mail(n), [k]: i.value, gesendet: 0 }); $('fSend').disabled = false; $('fSend').textContent = 'Prüfen und senden'; clearTimeout(i.t); i.t = setTimeout(() => put(n), 500); } }; l.append(i); return l; };
+    box.append(one('an', 'An', 'email'), one('betreff', 'Betreff', 'text'), one('text', 'Nachricht')); $('fSend').disabled = !!m.gesendet; $('fSend').textContent = m.gesendet ? 'Gesendet' : 'Prüfen und senden';
+    const at = get(m.datei, 'file'); if (at && JunoMail.box()?.canSend) box.insertBefore(el('p', 'hint', `Anhang: ${at.title}.xlsx`), box.lastChild); return b.replaceChildren(box);
   }
   if (!isT) {
     if (editing) { const a = el('textarea'); a.id = 'fA'; a.setAttribute('aria-label', 'Text'); a.value = f.data; a.oninput = () => { clearTimeout(a.t); a.t = setTimeout(a.save, 600); }; a.save = () => { clearTimeout(a.t); if (get(f.id) && a.value !== get(f.id).data) { const n = get(f.id); n.data = a.value; put(n); } }; a.onblur = a.save; return b.replaceChildren(a); }
@@ -1234,7 +1268,7 @@ $('scrim').onclick = () => menu(false); wide.onchange = () => menu(false);
 // a short tap in the hand: phones with a vibration call, and the iPhone through its own switch control, which has none
 function buzz() { navigator.vibrate?.(12); const l = el('label'), i = el('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.style.display = 'none'; l.append(i); document.head.append(l); l.click(); l.remove(); }
 { // swiping turns the pages; to the right on the first page it opens the list of chats. What moves follows the finger
-  const app = $('app'), W = () => Math.min(300, innerWidth * .8), PAGES = ['chat', 'files', 'cust', 'more']; let x0 = 0, y0 = 0, was = false, state = 0, dx = 0, drawer = false; // state: 0 waiting, 1 sideways, 2 not for us
+  const app = $('app'), W = () => Math.min(300, innerWidth * .8), PAGES = ['chat', 'files', 'mail', 'cust', 'more']; let x0 = 0, y0 = 0, was = false, state = 0, dx = 0, drawer = false; // state: 0 waiting, 1 sideways, 2 not for us
   const sideways = e => { for (let n = e; n && n !== app; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; };
   const page = () => $('v-' + view), next = () => PAGES[PAGES.indexOf(view) + (dx < 0 ? 1 : -1)];
   addEventListener('touchstart', e => {
@@ -1296,12 +1330,17 @@ $('fRow').onclick = () => { const t = tab(); if (t && t.rows.length < 3000) { wr
 $('fCol').onclick = () => { const t = tab(); if (t && t.cols.length < 40) { t.cols.push('Neu'); t.rows.forEach(r => r.push('')); write(t); drawFile(); $('fBody').scrollLeft = 1e5; } };
 $('fMail').onclick = () => { // the draft is only prepared here, sending stays with the person
   $('fA')?.save(); const f = cur(), c = get(f.cust, 'cust'), t = f.type === 'table' && tab(), an = (/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(c?.info || '') || [''])[0];
-  const m = put({ id: newId(), k: 'file', type: 'mail', title: `E-Mail ${f.title}`.slice(0, 80), at: 0, cust: f.cust, prev: '', data: JSON.stringify({ an, betreff: f.title, text: t ? `Guten Tag,\n\nhier ist die Aufstellung „${f.title}“:\n\n${tableText(t)}\n\nViele Grüße` : plain(f.data) }) }); draw(); openFile(m.id);
+  const m = put({ id: newId(), k: 'file', type: 'mail', title: `E-Mail ${f.title}`.slice(0, 80), at: 0, cust: f.cust, prev: '', data: JSON.stringify({ an, datei: t ? f.id : '', betreff: f.title, text: t ? `Guten Tag,\n\nhier ist die Aufstellung „${f.title}“:\n\n${tableText(t)}\n\nViele Grüße` : plain(f.data) }) }); draw(); openFile(m.id);
 };
 $('fSend').onclick = () => {
   const m = mail(cur()); if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(m.an.trim())) { $('fMsg').textContent = 'Trag zuerst eine gültige E-Mail-Adresse ein.'; $('fMsg').hidden = false; return $('fBody').querySelector('[data-m="an"]').focus(); }
   if (/\[[^\]]*\]/.test(m.betreff + m.text)) { $('fMsg').textContent = 'Es sind noch Stellen in [Klammern] offen. Füll sie zuerst aus.'; $('fMsg').hidden = false; return; }
-  $('fMsg').hidden = true; ask('E-Mail senden?', `An ${m.an.trim()}, Betreff „${m.betreff}“. Deine Mail-App öffnet sich mit dem fertigen Text, dort tippst du auf Senden.`, async () => {
+  $('fMsg').hidden = true; const id = fileId, at = get(m.datei, 'file');
+  if (JunoMail.box()?.canSend) return ask('Jetzt senden?', `Von ${JunoMail.box().user}\nAn ${m.an.trim()}\nBetreff: ${m.betreff}${at ? `\nAnhang: ${at.title}.xlsx` : ''}`, async () => {
+    const say = t => { if (fileId === id) { $('fMsg').textContent = t; $('fMsg').hidden = !t; } }; $('fSend').disabled = true; say('Wird gesendet …');
+    try { await JunoMail.send(m); const f = get(id, 'file'); if (f) { f.data = JSON.stringify({ ...mail(f), gesendet: Date.now() }); put(f); } say('Gesendet.'); if (fileId === id && f) $('fSend').textContent = 'Gesendet'; } catch (e) { $('fSend').disabled = false; say(e?.code === 'login' || (e?.status && e.status !== 502) ? 'Senden hat nicht geklappt. Versuch es nochmal.' : 'Es ist unklar, ob die Mail raus ist. Schau zuerst in „Gesendet“ nach, bevor du es nochmal versuchst.'); }
+  }, 'Senden');
+  ask('E-Mail senden?', `An ${m.an.trim()}, Betreff „${m.betreff}“. Deine Mail-App öffnet sich mit dem fertigen Text, dort tippst du auf Senden.`, async () => {
     const q = x => encodeURIComponent(x.replace(/\r?\n/g, '\r\n')), full = `mailto:${encodeURIComponent(m.an.trim()).replace('%40', '@')}?subject=${q(m.betreff)}&body=${q(m.text)}`;
     if (full.length < 1900 || touch) return location.href = full; // some mail apps on computers cut long links off
     try { await navigator.clipboard.writeText(m.text); toast('Der Text ist lang und wurde kopiert. Füg ihn in der Mail ein.'); location.href = full.split('&body=')[0]; } catch { toast('Kopier den Text und füg ihn in deine Mail ein.'); }

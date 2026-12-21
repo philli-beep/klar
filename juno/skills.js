@@ -21,7 +21,7 @@ const FONTS = [
 function fonts(q) { // "schreib Auto in einer anderen Schrift" -> the word in every style, or only in the one that was named
   if (!/schrift|\bfonts?\b|buchstaben|kyrillisch|runen|\bfett\b|kursiv|kopf(stehend)?|umgedreht|altdeutsch|fraktur/i.test(q) || !/schreib|mach|zeig|gib|wie sieht|\bfonts?\b|schriften/i.test(q) || /tabelle|spalte|zeile|zelle|überschrift/i.test(q)) return null;
   let w = (/[„“"'‚‘](.+?)[“”"'‘’]/.exec(q) || /:\s*(\S.*)$/.exec(q) || [])[1];
-  w ||= (/(?:schreib\w*|mach\w*|zeig\w*|gib\w*)\s+(?:(?:mir|mal|bitte|das|den|die|wort|namen?|text)\s+)*(.+?)\s+(?:(?:mal|bitte)\s+)*(?:auf|in|mit|als)\s+(?:(?:einer?|einem|der|den|andere[rmn]?|verschiedenen|coole[rn]?|schöne[rn]?|kyrillisch\w*|griechisch\w*|russisch\w*|fette[rn]?|kursive[rn]?|altdeutsche[rn]?)\s+)*(?:\S*schrift\w*|fonts?|\S*buchstaben|runen|kyrillisch|griechisch|fett|kursiv|altdeutsch|fraktur)/i.exec(q) || [])[1]; if (!w || w.length > 200) return null;
+  w ||= (/(?:schreib\w*|mach\w*|zeig\w*|gib\w*)\s+(?:(?:mir|mal|bitte|das|den|die|wort|namen?|text)\s+)*(.+?)\s+(?:(?:mal|bitte)\s+)*(?:auf|in|mit|als)\s+(?:[\wäöüß]+\s+){0,4}?(?:\S*schrift\w*|fonts?|\S*buchstaben|runen|kyrillisch|griechisch|fett|kursiv|altdeutsch|fraktur)/i.exec(q) || [])[1]; if (!w || w.length > 200) return null;
   const rest = q.replace(w, ' ').toLowerCase(), hit = FONTS.filter(f => f[1].test(rest)); return { word: w.trim(), list: (hit.length ? hit : FONTS).map(([n, , f]) => [n, f(w.trim())]) };
 }
 const amount = s => { const n = Number(s.replace(/\.(?=\d{3}(?!\d))/g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -66,7 +66,7 @@ function lesson(q) { // what Juno shall keep for good
   return !n || /\?$/.test(n) ? null : /passwort|kennwort|\bpin\b|\biban\b|kreditkarte|\btan\b/i.test(n) ? { secret: true } : { note: n[0].toUpperCase() + n.slice(1, 500) };
 }
 const wants = {
-  merge: q => /(zusammenf(ü|ue)hr|zusammenleg|in eine(r)? (große|einzige|gemeinsame)?\s*(excel-?)?tabelle|große\s+(excel-?)?tabelle (über|aus|von|mit) all|alle\s+(excel-?)?(tabellen|dateien|excel\w*)\s+(zusammen|in eine)|kombinier\w* .*tabellen)/i.test(q),
+  merge: q => /(zusammenf(ü|ue)hr|zusammenleg|in eine(r)? (gro(?:ß|ss)e|einzige|gemeinsame)?\s*(excel-?)?tabelle|gro(?:ß|ss)e\s+(excel-?)?tabelle (über|aus|von|mit) all|alle\s+(excel-?)?(tabellen|dateien|excel\w*)\s+(zusammen|in eine)|kombinier\w* .*tabellen)/i.test(q),
   sum: q => /fass\w*\b.*\bzusammen|zusammenfassung|überblick (über|von)|gib.*überblick/i.test(q),
   mail: q => /(beantwort|antwort|schreib|mach|formulier|erstell|verfass).{0,60}\b(e-?)?mails?\b|\b(e-?)?mail\b.{0,40}(beantwort|antwort|schreib)|^(antwort|beantworte) .{0,30}(kunde|nachricht)/i.test(q) && !/^\s*(was|wie|warum|wieso|wer|wann|wo)\b/i.test(q),
 };
@@ -77,7 +77,7 @@ function readMail(out, q) { // the model's answer -> the parts of an e-mail; the
 const plain = s => s.replace(/^#+\s*/gm, '').replace(/\*\*|__|`/g, '').replace(/^\s*[-*]\s+/gm, '- ').trim();
 function tableText(t) { const v = calc(t); return v.filter(r => r.some(x => x !== '')).map(r => r.map((x, i) => x === '' || x?.err ? '' : `${/^(position|artikel|name)$/i.test(t.cols[i]) ? '' : t.cols[i].replace(/\s*€/, '') + ': '}${show(x, t.cols[i])}${euro(t.cols[i]) ? ' €' : ''}`).filter(Boolean).join(', ')).join('\n'); }
 // ---- typing mistakes: an unknown word becomes the most likely known one
-const TERMS = 'mach mache schreib schreibe erstelle erstell sortiere sortier lösche lösch tabelle tabellen spalte spalten zeile zeilen summe angebot preisangebot kostenvoranschlag rechnung mail mails email webseite website schrift schriftart schreibschrift andere anderen übersetze übersetzen zusammen zusammenfassen zusammenfassung zusammenfügen erkläre erklär beantworte antworte merk wetter kunde kunden preis preise plan wochenplan datei dateien excel diagramm gesamt bezahlt offen auto termin euro mwst mehrwertsteuer kyrillisch griechisch'.split(' ');
+const TERMS = 'fass fasse große mach mache schreib schreibe erstelle erstell sortiere sortier lösche lösch tabelle tabellen spalte spalten zeile zeilen summe angebot preisangebot kostenvoranschlag rechnung mail mails email webseite website schrift schriftart schreibschrift andere anderen übersetze übersetzen zusammen zusammenfassen zusammenfassung zusammenfügen erkläre erklär beantworte antworte merk wetter kunde kunden preis preise plan wochenplan datei dateien excel diagramm gesamt bezahlt offen auto termin euro mwst mehrwertsteuer kyrillisch griechisch'.split(' ');
 const KEYS = ['1234567890ß', 'qwertzuiopü', 'asdfghjklöä', 'yxcvbnm'], SPOT = {}; KEYS.forEach((r, y) => [...r].forEach((c, x) => SPOT[c] = [x + y * .4, y]));
 const near = (a, b) => { const p = SPOT[a], q = SPOT[b]; return !!p && !!q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.6; }, bare = { ä: 'a', ö: 'o', ü: 'u', ß: 's' };
 function slip(a, b, max) { // how far a typed word is from a real one; a neighbouring key, swapped or doubled letters count less
