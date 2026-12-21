@@ -434,16 +434,58 @@ body{background:var(--page)}
 .acts2 .ib{width:44px;height:44px}
 .acts2 svg{width:20px;height:20px}
 #home:not([hidden])+.thread{display:none}
+
+/* iOS colours the area behind clock and battery after a solid, full-width, fixed element at the very top (over 10px tall, no blur). This is that element, in the page's own colour; everything that touches the top edge starts in the same colour, so no bar shows. */
+#edge{position:fixed;inset:0 0 auto;height:max(12px,env(safe-area-inset-top));z-index:30;background:var(--page);pointer-events:none}
+.app,.full{background:radial-gradient(90% 46% at 100% 62%,var(--b),transparent),radial-gradient(100% 42% at 0% 100%,var(--a),transparent),var(--page)}
+.sheet::backdrop{background:linear-gradient(transparent 20px,rgba(0,0,0,.28) 40%)}
+#scrim{background:linear-gradient(transparent 20px,rgba(0,0,0,.14) 30%)}
+.menu .app{transform:translateX(min(300px,80vw));border-radius:0}
+.app{box-shadow:-1px 0 0 var(--line)}
+
+/* cleaner: a quiet header without bubbles, one soft shadow for everything, more air */
+.app>.top{padding:16px 10px 10px;background:linear-gradient(var(--page) 72%,transparent)}
+.top .ib,#mode,#chatT{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#mode,#chatT{font-size:17px;padding:0 10px}
+.scroll{padding-top:82px}
+:root{--lift:0 8px 24px -16px rgba(20,25,50,.35)}
+.dock,.box,.toast,.sheet{box-shadow:var(--rim),var(--lift)}
+.box:focus-within{box-shadow:var(--rim),0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent),var(--lift)}
+.tiles button,.view .card,.fc,.msg.me,.view .area,.view .field,.acts .pill:not(.primary),.full .pill:not(.primary),.fTop .ib{background:color-mix(in srgb,var(--bg) 78%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bg) 60%,transparent),0 0 0 .5px color-mix(in srgb,var(--ink) 9%,transparent)}
+.pill.primary,.go,.ctx{box-shadow:none}
+.dock::before{box-shadow:none;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+#home{gap:12px}
+#home h2{font-size:26px;font-weight:700}
+.mark{width:52px;height:52px}
+.thread{gap:18px}.last{gap:18px}
+.msg{font-size:17px;line-height:1.5}
+.fTop{padding-top:18px}
+.ctx{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);font-weight:500}
+
+/* start in the page's own colour, then fade away */
+#splash{background:var(--page);color:var(--ink);animation:gone .4s 1.45s ease forwards}
+@keyframes gone{to{opacity:0;visibility:hidden}}
+.side{padding-top:0}.sideTop{padding-top:max(18px,calc(8px + env(safe-area-inset-top)))}
 #dlP{margin-bottom:14px;color:var(--muted)}
 #dlB{width:100%;height:10px;margin-bottom:14px;-webkit-appearance:none;appearance:none;border:0;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--ink) 12%,transparent)}
 #dlB::-webkit-progress-bar{background:transparent}#dlB::-webkit-progress-value{background:var(--accent);border-radius:99px;transition:width .3s}
-.app>.top{padding-top:calc(8px + env(safe-area-inset-top))}.scroll{padding-top:calc(68px + env(safe-area-inset-top))}
+.app>.top{padding-top:max(16px,calc(6px + env(safe-area-inset-top)))}.scroll{padding-top:max(82px,calc(72px + env(safe-area-inset-top)))}
 .app{--dock:calc(84px + max(0px,env(safe-area-inset-bottom) - 12px))}.app>.dock{bottom:max(12px,env(safe-area-inset-bottom))}
-.side,.fTop{padding-top:calc(10px + env(safe-area-inset-top))}
+.fTop{padding-top:max(18px,calc(8px + env(safe-area-inset-top)))}
 #mode:disabled{opacity:1;color:var(--ink);transform:none}#mode:disabled :is(#modeT,i){display:none}
+.locked .app,.locked .side{visibility:hidden!important}
+#lock{background:var(--page)}
+#lock[open]{display:grid;place-content:center;justify-items:center;gap:10px;padding:24px;text-align:center;animation:none}
+#lock svg{width:72px;height:72px;margin-bottom:6px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#lock h2{font:700 26px/1.2 var(--display)}
+#lock p{max-width:32ch;min-height:24px;margin-bottom:14px;color:var(--muted)}
+#lock .pill{min-width:260px;height:52px;font-size:17px}
+#lock .lnk{align-self:center;margin:6px 0 0;min-height:44px}
 </style>
 </head>
 <body>
+<div id="edge" aria-hidden="true"></div>
+<script src="lock.js"></script>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 21 21"><path class="hook" pathLength="1" d="M14 10v4.5a3.5 3.5 0 0 1-7 0"/><circle class="dot" cx="14" cy="5.6" r="1.7"/></svg><b><span>uno</span></b></div>
 
 <aside class="side" id="side" aria-label="Menü">
@@ -502,6 +544,8 @@ body{background:var(--page)}
     <button type="button" role="radio" data-th="mono">Weiß</button><button type="button" role="radio" data-th="rose">Pink</button><button type="button" role="radio" data-th="blue">Blau</button><button type="button" role="radio" data-th="green">Grün</button>
     <button type="button" role="radio" data-th="violet">Lila</button><button type="button" role="radio" data-th="sunset">Orange</button><button type="button" role="radio" data-th="dark">Schwarz</button><button type="button" role="radio" data-th="night">Nacht</button>
   </div>
+  <div id="lockBox" hidden><p class="sec">Sicherheit</p>
+  <div class="card"><button type="button" class="set" role="switch" id="lockSw" aria-checked="false"><span class="who">Nur mit Face ID öffnen<small>Oder mit dem Schutz deines Geräts</small></span><i class="sw"></i></button></div></div>
   <p class="sec">Das weiß Juno über dich</p>
   <textarea class="field area" id="mem" maxlength="4000" aria-label="Das weiß Juno über dich" placeholder="Zum Beispiel dein Name, deine Firma, wie Juno schreiben soll. Juno ergänzt das, wenn du sagst: Merk dir das."></textarea>
   <button type="button" class="pill primary wide" id="shareBtn">Juno mit anderen teilen</button>
@@ -560,7 +604,7 @@ body{background:var(--page)}
   <button type="button" class="pill danger" id="cfYes">Löschen</button><button type="button" class="pill" id="cfNo">Abbrechen</button>
 </div></dialog>
 <script>window.JUNO_OWN = true;</script>
-<script src="local.js?v=2"></script>
+<script src="local.js?v=3"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -1113,7 +1157,7 @@ $('file').onclose = () => { $('fA')?.save(); draw(); if ($('cust').open) openCus
 $('cfNo').onclick = () => close($('cf'));
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => close(b.closest('dialog'));
 for (const d of document.querySelectorAll('.sheet')) d.addEventListener('click', e => e.target === d && close(d));
-const markTheme = () => { const th = local.get('theme') || 'mono'; for (const b of $('swatches').children) b.setAttribute('aria-checked', b.dataset.th === th); };
+const markTheme = () => { const th = local.get('theme') || 'mono'; const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = getComputedStyle(root).getPropertyValue('--page').trim(); for (const b of $('swatches').children) b.setAttribute('aria-checked', b.dataset.th === th); };
 $('swatches').onclick = e => { const th = e.target.closest('[data-th]')?.dataset.th; if (th) { root.classList.remove('rose', 'blue', 'green', 'violet', 'sunset', 'dark', 'night'); if (th !== 'mono') root.classList.add(th); local.set('theme', th); markTheme(); } };
 const fast = () => local.get('fast') === '1';
 const markMode = () => { $('modeT').textContent = fast() ? 'Schnell' : 'Schlau'; for (const b of document.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', (b.dataset.m === '1') === fast()); };
