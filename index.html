@@ -165,6 +165,13 @@ main{flex:1;padding:12px 0 18px}
 .box ::placeholder{color:var(--muted)}
 .ai{flex:none;align-self:center;display:grid;place-items:center;width:24px;height:38px;margin-left:10px;color:var(--accent)}
 .ai svg{width:18px;height:18px}
+.busy .ai svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.dots{display:flex;align-items:center;gap:5px;padding:14px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:dot 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}
+.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-3px)}}
 .ai+input{padding-left:2px}
 .plain .ai{width:0;margin-left:6px}
 .plain .ai svg{display:none}
@@ -718,32 +725,79 @@ function rules(cmd, text, known, sel, now) {
     return out;
   }
 
-  // Questions and greetings are answered from the plan by keywords. This is not an AI.
-  const q = ' ' + text.toLowerCase().replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
-  if (/^ (hallo|hi|hey|moin|servus|na|guten (morgen|tag|abend))( klar)? $/.test(q)) return { ...out, note: 'Hallo! Sag mir, was ansteht, zum Beispiel „morgen 16 Uhr Training“. Oder frag mich: „Was steht morgen an?“' };
-  if (/^ (danke|dankeschön|vielen dank|ok danke)( dir| klar)? $/.test(q)) return { ...out, note: 'Gern! Sag Bescheid, wenn noch etwas ansteht.' };
-  if (/\?\s*$/.test(text) || /^ (was|wann|wie|wo|welche\w*|wieviel|hab|habe|kann|soll|ist|gibt|bin|steht) /.test(q)) {
-    const d = phrase(text.replace(/[?\s]+$/, ''), t).date || sel, dn = dayName(d, t), Dn = dn[0].toUpperCase() + dn.slice(1);
-    const on = known.filter(i => i.date === d && !i.done).sort((a, b) => (a.time || '~') < (b.time || '~') ? -1 : 1);
+  // ---- what is typed: first talk and questions, answered from fixed lines and from the plan (keywords, not a language model); then orders; the rest becomes entries
+  const q = ' ' + text.toLowerCase().replace(/[’`´]/g, "'").replace(/[?!.,…]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ', say = note => ({ ...out, note });
+  const any = l => l[(now.getMinutes() + now.getSeconds() + text.length) % l.length]; // variety without chance, so it can be tested
+  const byWhen = (a, b) => a.date + (a.time || '~') < b.date + (b.time || '~') ? -1 : 1, open = d => known.filter(i => i.date === d && !i.done).sort(byWhen);
+  const names = l => l.slice(0, 4).map(i => i.title.slice(0, 30)).join(', ') + (l.length > 4 ? ` und ${l.length - 4} mehr` : '');
+  const brief = d => { const o = open(d), w = dayName(d, t), W = w[0].toUpperCase() + w.slice(1); return !o.length ? `${W} steht nichts an.` : `${W} ${o.length === 1 ? 'steht 1 Eintrag' : `stehen ${o.length} Einträge`} an${o[0].time ? `, los geht es um ${o[0].time} mit „${o[0].title.slice(0, 40)}“` : ''}.`; };
+  const hi = /^ (hallo|hi|hey|heyy|moin|servus|na|huhu|yo|was geht|was geht ab|guten morgen|guten tag|guten abend|gute nacht)( klar| du)? $/.exec(q);
+  if (hi) return say(hi[1] === 'guten morgen' ? 'Guten Morgen! ' + brief(t) : hi[1] === 'gute nacht' ? 'Gute Nacht! ' + brief(addDays(t, 1)) : 'Hallo! Sag mir, was ansteht, zum Beispiel „morgen 16 Uhr Training“. Oder frag mich: „Was steht morgen an?“');
+  if (/^ (danke|dankeschön|danke schön|vielen dank|ok danke|danke dir|thx|merci)( dir| klar)? $/.test(q)) return say(any(['Gern! Sag Bescheid, wenn noch etwas ansteht.', 'Kein Problem!', 'Immer gern.']));
+  if (/^ (tschüss|tschau|ciao|bye|bis später|bis dann|bis morgen|bis bald)( klar)? $/.test(q)) return say('Bis später! Dein Plan ist bei mir gut aufgehoben.');
+  if (/^ (ok|okay|oke|ja|jo|jap|nein|ne|nö|gut|super|cool|nice|alles klar|passt|perfekt|top|geil|lol|haha|hm|hmm|aha|ach so|achso)( klar)? $/.test(q)) return say(any(['Alles klar.', 'Okay!', 'Passt.']));
+  if (/ wie (geht s|geht's|gehts|geht es|läuft s|läuft's|läufts|läuft es) /.test(q)) return say('Mir geht es gut, danke! ' + brief(t));
+  if (/ (wer|was) bist du | wie heißt du | bist du (eine |ne |ein |n )?(echte |richtige )?(ki|ai|roboter|mensch|bot|maschine|programm|echt|chatgpt) /.test(q)) return say('Ich bin Klar, der Helfer in dieser App. Ich bin ein Programm mit festen Regeln, kein Mensch und kein Sprachmodell. Deinen Plan kenne ich gut: Ich trage ein, verschiebe, hake ab, lösche und beantworte Fragen dazu.');
+  if (/^ (hilfe|help|befehle|was kannst du( alles| so)?|was kann ich (dich )?(fragen|schreiben|sagen|machen)|wie funktionier\w+ (du|das)) $/.test(q)) return say('Das kann ich:\n• Eintragen: „morgen 16 Uhr Training“\n• Verschieben: „Verschiebe Training auf Freitag 18 Uhr“\n• Abhaken: „Training erledigt“\n• Löschen: „Lösche Training“\n• Planen: „Plane meinen Tag“\n• Fragen: „Was steht diese Woche an?“, „Wann ist Training?“, „Wann habe ich morgen Zeit?“, „Was ist noch offen?“');
+  if (/ (wie spät|wieviel uhr|wie viel uhr) /.test(q)) return say(`Es ist ${hm(nowM)} Uhr.`);
+  if (/ (welcher tag|welchen tag|welches datum|der wievielte|was für ein tag) /.test(q)) return say(`Heute ist ${now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`);
+  if (/^ (einen |nen |ein )?witz( bitte)? $| (erzähl\w*|sag\w*|kennst du|mach\w*) (mir |mal |uns )*(einen |nen |n |ein paar )?witze? /.test(q)) return say(any(['Was macht ein Kalender im Urlaub? Er nimmt sich frei.', 'Treffen sich zwei Termine. Sagt der eine: „Ich muss los, ich überschneide mich.“', 'Ich wollte dir einen Witz über Zeit erzählen, aber die ist gerade um.', 'Warum ist der Montag so unbeliebt? Er kommt immer ohne Einladung.']));
+  if (/ ich (hab|habe) (gar |echt |so |einfach )?(keine lust|kein bock|keinen bock)| bin (so |sehr |total |mega |echt )?(müde|gestresst|überfordert|kaputt|platt) | ich (schaff|schaffe|pack|packe) das nicht | motivier\w* mich | mir ist (so )?langweilig /.test(q)) {
+    const next = open(t)[0];
+    return say(next ? `Verstehe ich. Fang klein an: nur 10 Minuten „${next.title.slice(0, 40)}“, danach entscheidest du neu.` : 'Verstehe ich. Heute steht nichts mehr an, mach ruhig Pause.');
+  }
+  if (/ du bist (so |echt |voll )?(dumm|doof|blöd|schlecht|nutzlos|nervig) /.test(q)) return say('Das tut mir leid. Schreib mir, was du brauchst, zum Beispiel „morgen 16 Uhr Training“, oder „Hilfe“.');
+  if (/ du bist (so |echt |voll )?(cool|toll|super|nett|gut|der beste|die beste|klasse) | ich mag dich | hab dich lieb /.test(q)) return say('Danke, das freut mich!');
+  if (/\?\s*$/.test(text) || /^ (was|wann|wie|wo|wer|warum|wieso|weshalb|woher|wohin|welche\w*|wieviel\w*|hab|habe|kann|soll|ist|gibt|bin|steht) /.test(q)) {
+    const p = phrase(text.replace(/[?\s]+$/, ''), t), d = p.date || sel, dn = dayName(d, t), Dn = dn[0].toUpperCase() + dn.slice(1), on = open(d);
+    if (/ (wetter|regnet|regen|schneit|temperatur|nachrichten|news) /.test(q)) return say('Das kann ich nicht nachsehen. Ich habe kein Internet und kenne nur deinen Plan.');
     if (/ wichtig\w* /.test(q)) return rules('important', '', known, d, now);
     if (/ (zeit|frei|freizeit|lücke|luft) /.test(q)) {
       let at = d === t ? Math.max(Math.ceil(nowM / 15) * 15, 480) : 480;
       const gaps = [];
       for (const [a, b] of [...on.filter(i => i.time).map(i => [mins(i.time), mins(i.time) + (i.min || 30)]), [1320, 1320]]) { if (a - at >= 30) gaps.push(`${hm(at)} bis ${hm(a)}`); at = Math.max(at, b); }
-      return { ...out, note: gaps.length ? `Frei ${dn}: ${gaps.slice(0, 4).join(', ')}.` : `${Dn} ist zwischen 8 und 22 Uhr nichts mehr frei.` };
+      return say(gaps.length ? `Frei ${dn}: ${gaps.slice(0, 4).join(', ')}.` : `${Dn} ist zwischen 8 und 22 Uhr nichts mehr frei.`);
     }
-    if (/ (wie|womit|tipp|tipps|rat|berate|anfangen|schaffen|stress|stressig) /.test(q)) return rules('advise', '', known, d, now);
-    return { ...out, note: on.length ? `${Dn}:\n` + on.map(i => `${i.time || 'ohne Zeit'} ${i.title.slice(0, 40)}${i.imp ? ' (wichtig)' : ''}`).join('\n') : `${Dn} steht nichts an.` };
+    if (/ (woche|wochenende|nächsten tage|kommenden tage) /.test(q)) { // the next seven days, only the ones with something on
+      const we = / wochenende /.test(q), lines = Array.from({ length: 7 }, (_, k) => addDays(t, k)).filter(x => !we || [0, 6].includes(toDate(x).getDay())).map(x => [x, open(x)]).filter(([, o]) => o.length)
+        .map(([x, o]) => `${dayName(x, t)}: ${o.slice(0, 3).map(i => (i.time ? i.time + ' ' : '') + i.title.slice(0, 30)).join(', ')}${o.length > 3 ? ` und ${o.length - 3} mehr` : ''}`);
+      return say(lines.length ? lines.join('\n') : we ? 'Am Wochenende steht nichts an.' : 'In den nächsten 7 Tagen steht nichts an.');
+    }
+    if (/ (als nächstes|als erstes|nächste[rs]? (termin|eintrag)|kommt jetzt|jetzt dran|steht jetzt an) /.test(q)) {
+      const n = known.filter(i => !i.done && i.time && (i.date > t || (i.date === t && mins(i.time) >= nowM))).sort(byWhen)[0];
+      return say(n ? `Als Nächstes: „${n.title.slice(0, 40)}“, ${dayName(n.date, t)} um ${n.time}.` : 'Gerade steht nichts mit Uhrzeit mehr an.');
+    }
+    if (/ (offen|übrig|unerledigt|zu tun|überfällig|verpasst|vergessen) /.test(q)) {
+      const late = known.filter(i => isStale(i, now));
+      return say((on.length ? `${Dn} ${on.length === 1 ? 'ist' : 'sind'} noch ${count(on.length)} offen: ${names(on)}.` : `${Dn} ist nichts mehr offen.`) + (late.length ? ` Überfällig: ${names(late)}.` : ''));
+    }
+    if (/ (wie viele|wieviele|wie viel|wieviel) /.test(q)) return say(`${Dn}: ${count(on.length)}${on.some(i => i.imp) ? `, davon ${on.filter(i => i.imp).length} wichtig` : ''}.`);
+    const words = q.trim().split(' ').filter(w => w.length > 2 && !/^(wann|habe|haben|heute|morgen|mein\w*|dein\w*|eine\w*|der|die|das|den|dem|mit|und|für|ist|ich|wie|was|uhr|noch|nach|vom|zum|zur|bei|wo)$/.test(w));
+    const hit = / (wann|wo|um) /.test(q) && known.filter(i => !i.done && i.date >= t).sort(byWhen).find(i => i.title.toLowerCase().split(/\s+/).some(w => words.includes(w))); // "Wann ist Training?"
+    if (hit) return say(`„${hit.title.slice(0, 40)}“ ist ${dayName(hit.date, t)}${hit.time ? ' um ' + hit.time : ', ohne Uhrzeit'}.`);
+    if (/ (wie|womit|tipp|tipps|rat|berate|anfangen|schaffen|stress|stressig) /.test(q) && / (ich|mir|tag|heute|morgen|schaffen|anfangen|plan) /.test(q)) return rules('advise', '', known, d, now);
+    if (p.date || / (ansteh\w*|steht|stehen|plan|geplant|termin\w*|eintr\w*|heute|tag|los|programm|vor|aufgabe\w*|machen|tun) /.test(q)) return say(on.length ? `${Dn}:\n` + on.map(i => `${i.time || 'ohne Zeit'} ${i.title.slice(0, 40)}${i.imp ? ' (wichtig)' : ''}`).join('\n') : `${Dn} steht nichts an.`);
+    return say('Das weiß ich nicht. Ich bin kein Lexikon und kenne nur deinen Plan. Frag mich zum Beispiel „Was steht morgen an?“ oder schreib „Hilfe“.');
   }
-  const mv = /^(?:verschieb\w*|verleg\w*)\s+(.+?)\s+auf\s+(.+)$/i.exec(text); // the only way to edit an entry, so it stays
+  // orders about entries that exist: move, delete, tick off, mark important, plan the day
+  const order = text.trim().replace(/[.!\s]+$/, ''), none = n => say(`Ich finde keinen offenen Eintrag mit „${n.slice(0, 40)}“.`);
+  const findOne = name => { const n = name.replace(/^(das|die|den|der|mein\w*)\s+/i, '').toLowerCase(); return known.filter(i => !i.done && i.title.toLowerCase().includes(n)).sort((a, b) => (b.date === sel) - (a.date === sel) || (a.date < b.date ? -1 : 1))[0]; };
+  if (/^ (verschieb\w*|schieb\w*|leg\w*) (alles|den rest|das offene|offenes) auf (morgen|den nächsten tag) $/.test(q)) return rules('tomorrow', '', known, sel, now);
+  if (/^ plan\w* (mir )?(bitte )?((meinen|den|diesen) (ganzen )?tag|heute|morgen)( neu| bitte| durch)* $/.test(q)) return rules('replan', '', known, phrase(order, t).date || sel, now);
+  const mv = /^(?:verschieb\w*|verleg\w*)\s+(.+?)\s+auf\s+(.+)$/i.exec(order);
   if (mv) {
-    const q = mv[1].replace(/^(das|die|den|der|mein\w*)\s+/i, '').toLowerCase(), p = phrase(mv[2], t);
-    const hit = known.filter(i => !i.done && i.title.toLowerCase().includes(q)).sort((a, b) => (b.date === sel) - (a.date === sel) || (a.date < b.date ? -1 : 1))[0];
-    if (!hit) out.note = `Ich finde keinen offenen Eintrag mit „${mv[1].slice(0, 40)}“.`;
-    else if (!p.date && !p.time) out.note = 'Sag dazu Tag oder Uhrzeit, z. B. „Verschiebe Training auf morgen 18 Uhr“.';
-    else { out.change.push({ id: hit.id, ...(p.date && { date: p.date }), ...(p.time && { time: p.time }) }); out.note = `„${hit.title}“ verschoben.`; }
+    const p = phrase(mv[2], t), hit = findOne(mv[1]);
+    if (!hit) return none(mv[1]);
+    if (!p.date && !p.time) return say('Sag dazu Tag oder Uhrzeit, z. B. „Verschiebe Training auf morgen 18 Uhr“.');
+    out.change.push({ id: hit.id, ...(p.date && { date: p.date }), ...(p.time && { time: p.time }) }); out.note = `„${hit.title}“ verschoben.`;
     return out;
   }
+  const del = /^(?:lösch\w*|entfern\w*|streich\w*)\s+(.+)$/i.exec(order) || /^(.+?)\s+(?:löschen|entfernen|streichen)$/i.exec(order);
+  if (del) { const hit = findOne(del[1]); if (!hit) return none(del[1]); out.remove.push(hit.id); out.note = `„${hit.title}“ gelöscht.`; return out; }
+  const tick = /^hak\w*\s+(.+?)\s+ab$/i.exec(order), fin = tick || /^(.+?)\s+(?:ist\s+)?(?:erledigt|fertig|geschafft|gemacht|abgehakt)$/i.exec(order); // "Training erledigt" only counts if there is such an entry
+  if (fin) { const hit = findOne(fin[1]); if (hit) { out.change.push({ id: hit.id, done: true }); out.note = `„${hit.title}“ abgehakt.`; return out; } if (tick) return none(tick[1]); }
+  const im = /^(?:markier\w*\s+)?(.+?)\s+(?:als|ist)\s+(?:sehr\s+)?wichtig$/i.exec(order), imHit = im && findOne(im[1]);
+  if (imHit) { out.change.push({ id: imHit.id, imp: true }); out.note = `„${imHit.title}“ ist jetzt wichtig.`; return out; }
 
   // First every phrase gets its day and the fixed times are booked, then the rest is fitted around them.
   let date = sel, rel, anchor = null;
@@ -1026,17 +1080,20 @@ function preview(r) {
   const t = today(), at = i => `${dayName(i.date, t)} ${i.time || 'ohne Zeit'}`;
   return [
     ...r.add.filter(isNew).sort((a, b) => a.date + (a.time || '~') < b.date + (b.time || '~') ? -1 : 1).map(a => [at(a), a.title]),
-    ...r.change.filter(differs).map(c => [at(c), c.title]),
+    ...r.change.filter(differs).map(c => { const was = find(c.id); return [c.done !== was.done ? 'abhaken' : c.imp !== was.imp ? 'wichtig' : at(c), c.title]; }),
     ...r.remove.filter(find).map(id => ['löschen', find(id).title]),
   ];
 }
 // Klar asks the way a payment is approved: what it would do, one big yes, then a tick. The chat and the entry bar both ask like this.
 function approve(r, onDone, onNo) {
-  const lines = preview(r), adds = r.add.filter(isNew), one = lines.length === 1 && (adds[0] || r.change.find(differs));
+  const lines = preview(r), adds = r.add.filter(isNew), verb = lines.length && lines.every(l => l[0] === lines[0][0]) && { löschen: 1, abhaken: 2, wichtig: 3 }[lines[0][0]];
   if (!lines.length) return onDone(null); // nothing left to do, for instance when it was entered in the meantime
-  confirmSheet({ ava: 'K', kicker: adds.length ? 'Klar will eintragen' : 'Klar will ändern', yes: adds.length ? 'Eintragen' : 'Ändern', no: 'Abbrechen', done: adds.length ? 'Steht in deinem Plan' : 'Geändert',
-    title: one ? one.title : `${lines.length} ${adds.length === lines.length ? 'Einträge' : 'Änderungen'}`,
-    rows: one ? [['Tag', fmt(one.date, { weekday: 'long', day: 'numeric', month: 'long' })], ['Uhrzeit', !one.time ? 'ohne Zeit' : one.min ? `${one.time} bis ${hm((mins(one.time) + one.min) % 1440)}` : one.time]] : lines,
+  const [kicker, yes, done] = adds.length ? ['Klar will eintragen', 'Eintragen', 'Steht in deinem Plan']
+    : [['Klar will ändern', 'Ändern', 'Geändert'], ['Klar will löschen', 'Löschen', 'Gelöscht'], ['Klar will abhaken', 'Abhaken', 'Abgehakt'], ['Klar will als wichtig markieren', 'Markieren', 'Ist jetzt wichtig']][verb || 0];
+  const one = lines.length === 1 && !verb && (adds[0] || r.change.find(differs)); // one new or moved entry shows its day and time
+  confirmSheet({ ava: 'K', kicker, yes, done, no: 'Abbrechen', danger: verb === 1,
+    title: lines.length === 1 ? lines[0][1] : `${lines.length} ${adds.length === lines.length ? 'Einträge' : 'Änderungen'}`,
+    rows: one ? [['Tag', fmt(one.date, { weekday: 'long', day: 'numeric', month: 'long' })], ['Uhrzeit', !one.time ? 'ohne Zeit' : one.min ? `${one.time} bis ${hm((mins(one.time) + one.min) % 1440)}` : one.time]] : lines.length === 1 ? [] : lines,
     onYes: async () => { onDone(apply(r)); return true; }, onNo });
 }
 function apply(r) {
@@ -1054,17 +1111,23 @@ function apply(r) {
 }
 
 // ---- Klar: the chat. It answers at once, but asks before it changes the plan.
+const toEnd = () => scrollTo({ top: document.documentElement.scrollHeight, behavior: reduce ? 'auto' : 'smooth' }); // the newest bubble ends above the bar
 function msg(who, text) {
   const b = el('div', 'msg ' + who, text);
   $('hi').hidden = true; $('thread').hidden = false; $('thread').append(b);
-  b.scrollIntoView({ block: 'end', behavior: reduce ? 'auto' : 'smooth' });
+  toEnd();
   return b;
+}
+function think(text, then) { // three dots first, like someone typing; longer for longer messages
+  const b = msg('klar', ''); b.classList.add('dots'); b.append(el('i'), el('i'), el('i'));
+  setTimeout(() => { b.remove(); then(); }, reduce ? 0 : Math.min(1500, 550 + text.length * 14));
 }
 function chat(cmd, label) {
   const text = cmd ? label : $('cq').value.trim();
   if (!text) return $('cq').focus();
   if (!cmd) { $('cq').value = ''; grow(); }
   msg('me', text);
+  think(text, () => {
   const r = ask(cmd, cmd ? '' : text), lines = preview(r);
   if (!lines.length) return msg('klar', r.note || 'Das habe ich nicht verstanden. Schreib zum Beispiel „morgen 16 Uhr Training“.');
   const b = msg('klar', (r.add.length ? 'Soll ich das so eintragen?' : 'Soll ich das so ändern?') + '\n' + lines.map(l => l.join(': ')).join('\n'));
@@ -1079,7 +1142,8 @@ function chat(cmd, label) {
     back.append(u); m.append(back);
   }, () => { yn.remove(); msg('klar', 'Okay, ich ändere nichts.'); });
   go.click();
-  b.scrollIntoView({ block: 'end', behavior: reduce ? 'auto' : 'smooth' });
+  toEnd();
+  });
 }
 
 // ---- Kalender: the month, and below it the tapped day hour by hour
@@ -1156,6 +1220,7 @@ function setTime(v) { // from the wheel: for the entry being changed, otherwise 
 // shortcut: a title that starts like a question ("was", "wie", "ist" …) is answered instead of entered; picking a time enters it as typed. Give titles their own switch if this gets in the way.
 $('add').onsubmit = e => {
   e.preventDefault();
+  if ($('add').classList.contains('busy')) return;
   const onCal = !$('v-cal').hidden, day = onCal ? calDay : sel, text = $('q').value.trim().replace(/\s+/g, ' ');
   const clear = () => { $('q').value = pickT = ''; showTime(); say(''); };
   const r = text && !pickT && !onCal ? ask('', text) : null, n = r ? preview(r).length : 0;
@@ -1165,10 +1230,13 @@ $('add').onsubmit = e => {
     items.push(it); save(); clear(); render(); sound('add');
     return;
   }
-  if (n) return approve(r, done => { clear(); if (done) toast(done.text, 'Rückgängig', done.undo); });
+  if (n) { // the spark turns for a moment, then Klar asks
+    $('add').classList.add('busy');
+    return setTimeout(() => { $('add').classList.remove('busy'); approve(r, done => { clear(); if (done) toast(done.text, 'Rückgängig', done.undo); }); }, reduce ? 0 : 500);
+  }
   if (r.add.length) return say('Das steht schon so drin.');
   if (!r.note) return say('Das habe ich nicht verstanden. Schreib zum Beispiel „morgen 16 Uhr Training“.');
-  clear(); tab('klar'); msg('me', text); msg('klar', r.note); // a question: Klar answers in the chat
+  clear(); tab('klar'); msg('me', text); think(text, () => msg('klar', r.note)); // a question: Klar answers in the chat
 };
 $('q').oninput = () => say('');
 $('qtBtn').onclick = () => { editing = ''; openTime(pickT); };
@@ -1269,7 +1337,7 @@ $('tryNote').onclick = async () => { // the reminder of the evening before, sent
 };
 
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
-const BUILD = '393016c46f';
+const BUILD = '93db6eb067';
 let checked = Date.now();
 async function update() {
   if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
@@ -1370,7 +1438,7 @@ function confirmSheet(o) { // one question with two big answers; with rows it fi
   const cf = $('cf'), full = !!o.rows, wait = on => { for (const b of [$('cfYes'), $('cfNo'), $('cfX')]) b.disabled = on; };
   cf.classList.toggle('full', full); cf.classList.remove('ok'); wait(false);
   cf.classList.toggle('mark', !!o.icon); cf.classList.toggle('bad', o.icon === 'bad'); $('cfNo').hidden = !!o.single; // icon: the ring with a tick ('ok') or a cross ('bad')
-  $('cfAva').textContent = o.ava || ''; $('cfAva').hidden = !o.ava; $('cfX').hidden = $('cfRows').hidden = !full;
+  $('cfAva').textContent = o.ava || ''; $('cfAva').hidden = !o.ava; $('cfX').hidden = !full; $('cfRows').hidden = !o.rows?.length;
   $('cfK').textContent = o.kicker || ''; $('cfT').textContent = o.title; $('cfD').textContent = o.detail || ''; $('cfD').hidden = full;
   $('cfRows').replaceChildren(...(o.rows || []).map(([k, v]) => { const r = el('div', 'set'); r.append(el('span', '', k), el('b', '', v)); return r; }));
   $('cfYes').textContent = o.yes; $('cfYes').classList.toggle('danger', !!o.danger); $('cfNo').textContent = o.no || 'Abbrechen';

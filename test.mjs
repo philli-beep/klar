@@ -61,4 +61,36 @@ assert.match(run('', 'Wie schaffe ich das heute?', plan).note, /^4 Einträge off
 assert.match(run('', 'Hallo', plan).note, /^Hallo!/);
 assert.deepEqual(brief(run('', 'Wasser kaufen', []).add), [`${T} 12:15 Wasser kaufen`]); // not a question
 assert.deepEqual(run('', 'und dann', plan), { add: [], change: [], remove: [], note: '' });
+
+// talk: fixed lines, honest about what Klar is, and none of it becomes an entry
+const talk = (text, known = plan) => { const r = run('', text, known); assert.equal(r.add.length + r.change.length + r.remove.length, 0, text); return r.note; };
+assert.equal(talk("Wie geht's?"), 'Mir geht es gut, danke! Heute stehen 4 Einträge an, los geht es um 09:00 mit „Frühstück“.');
+assert.match(talk('Wer bist du?'), /kein Mensch und kein Sprachmodell/);
+assert.match(talk('Bist du eine echte KI?'), /Programm mit festen Regeln/);
+assert.match(talk('Was kannst du?'), /^Das kann ich:\n• Eintragen/);
+assert.equal(talk('Wie spät ist es?'), 'Es ist 12:00 Uhr.');
+assert.equal(talk('Welcher Tag ist heute?'), 'Heute ist Sonntag, 20. Dezember 2026.');
+assert.equal(talk('ok'), 'Passt.');
+assert.match(talk('Erzähl mir einen Witz'), /Kalender|Termine|Zeit|Montag/);
+assert.equal(talk('Ich habe keine Lust'), 'Verstehe ich. Fang klein an: nur 10 Minuten „Frühstück“, danach entscheidest du neu.');
+assert.equal(talk('Gute Nacht', []), 'Gute Nacht! Morgen steht nichts an.');
+assert.match(talk('Wie wird das Wetter morgen?'), /^Das kann ich nicht nachsehen/);
+assert.match(talk('Wer hat das Telefon erfunden?'), /^Das weiß ich nicht/);
+// more questions about the plan
+assert.equal(talk('Wann ist Kino?'), '„Kino“ ist heute um 20:00.');
+assert.equal(talk('Was kommt als Nächstes?'), 'Als Nächstes: „Kino“, heute um 20:00.');
+assert.match(talk('Was ist noch offen?'), /^Heute sind noch 4 Einträge offen: Frühstück, Kino, \w+, \w+\. Überfällig: Frühstück\.$/);
+assert.equal(talk('Wie viele Termine habe ich heute?'), 'Heute: 4 Einträge, davon 1 wichtig.');
+assert.match(talk('Was steht diese Woche an?'), /^heute: 09:00 Frühstück, 20:00 Kino, \w+ und 1 mehr$/);
+assert.equal(talk('Was steht am Wochenende an?', []), 'Am Wochenende steht nichts an.');
+// more orders: delete, tick off, mark important, plan the day; a made-up name changes nothing
+assert.deepEqual(run('', 'Lösche das Kino.', plan).remove, ['w']);
+assert.deepEqual(run('', 'Kino löschen', plan).remove, ['w']);
+assert.match(talk('Lösche Zirkus'), /^Ich finde keinen offenen Eintrag mit „Zirkus“/);
+assert.deepEqual(run('', 'Vokabeln erledigt', plan).change.map(c => [c.id, c.done]), [['x', true]]);
+assert.deepEqual(run('', 'Hake Referat ab', plan).change.map(c => [c.id, c.done]), [['y', true]]);
+assert.deepEqual(brief(run('', 'Mathe fertig', plan).add), [`${T} 12:15 Mathe fertig`]); // no such entry, so it is one now
+assert.deepEqual(run('', 'Markiere Vokabeln als wichtig', plan).change.map(c => [c.id, c.imp]), [['x', true]]);
+assert.deepEqual(brief(run('', 'Plane meinen Tag', plan).change), brief(run('replan', '', plan).change));
+assert.deepEqual(brief(run('', 'Verschieb alles auf morgen', plan).change).map(s => s.slice(0, 10)), [MON, MON, MON, MON]);
 console.log('all checks passed');
