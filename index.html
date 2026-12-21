@@ -470,7 +470,7 @@ var th=L.getItem('klar.theme');if(/^(rose|blue|green|violet|sunset|dark|night)$/
     <p class="say" id="say" role="status" hidden></p>
     <div class="box" id="box">
       <label class="sr" for="q">Neuer Eintrag</label>
-      <input id="q" name="q" type="text" maxlength="80" placeholder="Neuer Eintrag" enterkeyhint="done">
+      <input id="q" name="q" type="text" maxlength="80" placeholder="Neuer Eintrag" enterkeyhint="enter">
       <button type="button" class="time" id="qtBtn" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.3 1.5"/></svg><span id="qtTxt">Uhrzeit</span></button>
       <button type="submit" class="go" id="plus" aria-label="Eintragen"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
     </div>
@@ -1194,7 +1194,7 @@ $('tryNote').onclick = async () => { // the reminder of the evening before, sent
 };
 
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
-const BUILD = '9ce8a46aba';
+const BUILD = '6236298379';
 let checked = Date.now();
 async function update() {
   if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
