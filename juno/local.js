@@ -239,7 +239,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   window.claude = { use: async n => ({ sample, downloads, ...window.JUNO_CLOUD })[n] ?? null };
   addEventListener('DOMContentLoaded', () => {
     ready.then(r => { document.getElementById('brainBox').hidden = !r; mark(); }); document.getElementById('brainSw').onclick = () => { ls.set('brain', brainOn() ? '0' : '1'); mark(); };
-    const s = document.getElementById('shareBtn'); s.onclick = async () => { try { await navigator.share({ title: 'Juno', url: location.href.split('#')[0] }); } catch (e) { if (e.name !== 'AbortError') copy(location.href.split('#')[0], s); } };
+    const s = document.getElementById('shareBtn'); s.onclick = async () => { try { await navigator.share({ title: 'Juno', url: location.href.split('#')[0] }); } catch (e) { if (e.name !== 'AbortError') copy(location.href.split('#')[0], s.querySelector('.who')); } };
     if (phone) { const b = document.getElementById('mode'); b.onclick = null; b.disabled = true; }
     document.getElementById('attach').onchange = async e => {
       const list = [...e.target.files].slice(0, 5); e.target.value = ''; if (!list.length || ctl) return; say('Liest die Datei …'); const ids = [], notes = [];

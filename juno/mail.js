@@ -61,7 +61,7 @@ const JunoMail = (() => {
     };
     $('mOff').onclick = () => ask('Postfach trennen?', 'Juno vergisst Adresse und App-Passwort auf diesem Gerät. Deine Mails bleiben im Postfach.', () => { for (const k of ['mail', 'mailRule']) try { localStorage.removeItem('juno.' + k); } catch {} mails = []; next = 0; error = ''; paint(); draw(); }, 'Trennen');
     $('mR5').onclick = () => order(5); $('mRoff').onclick = () => { setRule(null); paint(); draw(); };
-    $('mailCon').onclick = () => { go('more'); $('mBox').scrollIntoView({ block: 'center' }); }; $('mailNew').onclick = () => { load(); list(); };
+    $('mailCon').onclick = () => { go('more'); setting('mail'); }; $('mailNew').onclick = () => { load(); list(); };
     $('msR').onclick = () => { const m = mails.find(x => x.uid === open); close($('ms')); start(`Beantworte diese E-Mail von ${m.from}: ${m.subject}\n\n${m.text.slice(0, 5500)}`); send_(); };
     $('msO').onclick = () => { const m = mails.find(x => x.uid === open), n = m.name || m.from; close($('ms')); if (!all('cust').some(c => c.title === n)) put({ id: newId(), k: 'cust', title: n.slice(0, 80), at: 0, info: m.from }); start(`Angebot für ${n}: `); $('q').focus(); };
     paint(); tick(); setInterval(tick, 18e4); document.addEventListener('visibilitychange', tick);
