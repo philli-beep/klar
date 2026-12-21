@@ -523,7 +523,7 @@ body{background:var(--page)}
 .newM b::after{content:"";display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:#0a84ff}
 #mailTop{display:flex;align-items:center;gap:10px;padding-bottom:14px}#mailTop p{flex:1;min-width:0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
 .mBody{max-height:44vh;overflow:auto;padding:14px 16px;border-radius:18px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5}
-#mForm,#mBoxOn{display:grid;gap:10px}#mBoxOn[hidden],#mForm[hidden]{display:none}#mTip,#mMsg,.hint{font-size:14px;color:var(--muted)}#mMsg:empty{display:none}
+#brainKey{display:grid;gap:10px;margin-top:18px}#brainKey[hidden]{display:none}#brainKey h3{font-size:16px;margin:0}#brainKey ol{margin:0;padding-left:20px}#brainKey .hint{margin-bottom:0}#brainKey a{color:inherit;text-decoration:underline}#brainMsg:empty{display:none}#mForm,#mBoxOn{display:grid;gap:10px}#mBoxOn[hidden],#mForm[hidden]{display:none}#mTip,#mMsg,.hint{font-size:14px;color:var(--muted)}#mMsg:empty{display:none}
 #cfD{white-space:pre-line;max-height:46vh;overflow:auto}
 #brainNo:has(+#brainBox:not([hidden])){display:none}
 #kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px}@media (min-width:700px){#kpis{grid-template-columns:repeat(4,1fr)}}
@@ -658,8 +658,13 @@ body{background:var(--page)}
     <div class="set"><span class="who"><b>Eingang bestätigen</b><small id="mRn"></small></span><button type="button" class="pill" id="mRoff">Aus</button><button type="button" class="pill" id="mR5">Nächste 5</button></div></div>
     <label class="hint" for="mRt">Text der Bestätigung</label><textarea class="field area" id="mRt" maxlength="2000"></textarea></div>
   </div>
-  <div data-page="brain" hidden><p class="hint" id="brainNo">Sobald der Schlüssel für das Online-Gehirn eingetragen ist, kannst du es hier einschalten.</p><div id="brainBox" hidden>
-  <div class="card"><button type="button" class="set brain" role="switch" id="brainSw" aria-checked="false"><span class="who">Viel schlauer antworten<small>Deine Nachrichten, die Datei, um die es geht, dein Gedächtnis und die Namen und Notizen deiner Kunden werden dafür an den KI-Dienst Groq (USA) geschickt.</small></span><i class="sw"></i></button></div></div>
+  <div data-page="brain" hidden><p class="hint" id="brainNo">Das Online-Gehirn ist noch nicht eingerichtet. Bis dahin antwortet Juno mit dem kleinen Modell auf deinem Gerät.</p><div id="brainBox" hidden>
+  <div class="card"><button type="button" class="set brain" role="switch" id="brainSw" aria-checked="false"><span class="who">Viel schlauer antworten<small>Deine Nachrichten, im Gespräch das, was du sagst, die Datei, um die es geht, dein Gedächtnis und die Namen und Notizen deiner Kunden werden dafür an den KI-Dienst Groq (USA) geschickt.</small></span><i class="sw"></i></button></div></div>
+  <form id="brainKey" autocomplete="off" hidden><h3 id="brainKeyT">Online-Gehirn einschalten</h3>
+  <p class="hint">Damit redet Juno wie eine große KI: über alles, sofort, und im Gespräch hört Juno selbst zu, ohne Mikrofon-Ton. Dafür braucht Juno einmal einen kostenlosen Schlüssel von Groq.</p>
+  <ol class="hint"><li><a href="https://console.groq.com/keys" target="_blank" rel="noopener">Schlüssel bei Groq holen</a>: anmelden, „Create API Key“ antippen, kopieren.</li><li>Hier einfügen und speichern.</li></ol>
+  <label class="sr" for="brainK">Schlüssel von Groq</label><input class="field" id="brainK" type="password" placeholder="gsk_…" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="220" required><button class="pill primary">Speichern</button>
+  <p class="hint" id="brainMsg" role="status"></p><p class="hint" id="brainSent"></p></form>
   </div>
   <div data-page="mem" hidden>
   <p class="hint">Das nutzt Juno in jedem Chat. Mit „Merk dir …“ kommt etwas dazu.</p>
@@ -670,13 +675,13 @@ body{background:var(--page)}
   </div>
   <div data-page="voice" hidden>
   <div class="seg"><button type="button" id="voF">Frau</button><button type="button" id="voM">Mann</button><button type="button" id="voR">Mechanisch</button></div>
-  <p class="hint">Beim Antippen hörst du eine Probe. Frau und Mann sind Junos eigene menschliche Stimmen, sie werden einmal geladen. „Mechanisch“ ist die Roboterstimme. Du kannst auch sagen: „Sprich als Frau“.</p><p class="hint" id="voP" role="status"></p>
+  <p class="hint">Beim Antippen hörst du eine Probe. Frau ist Junos ruhige Stimme mit etwas Raumklang, wie eine KI aus dem Kontrollraum. Frau und Mann werden einmal geladen. „Mechanisch“ ist die Roboterstimme. Du kannst auch sagen: „Sprich als Mann“.</p><p class="hint" id="voP" role="status"></p>
   </div>
   <div data-page="lock" hidden><div id="lockBox" hidden>
   <div class="card"><button type="button" class="set" role="switch" id="lockSw" aria-checked="false"><span class="who">Nur mit Face ID öffnen<small>Oder mit dem Schutz deines Geräts</small></span><i class="sw"></i></button></div></div>
   </div>
   <div data-page="info" hidden>
-  <p class="none">Juno ist eine eigene App ohne Claude. Die Antworten entstehen auf deinem Gerät, außer du schaltest das Online-Gehirn ein. Bei Wissensfragen sucht Juno mit deinen Stichwörtern bei Wikipedia, beim Wetter mit dem Ort bei Open-Meteo. Chats, Dateien und Kunden werden in deinem Konto online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License). Die Stimmen entstehen auf deinem Gerät: Piper mit den Stimmen von Thorsten Müller und Kerstin (CC0) auf ONNX Runtime (MIT), die Aussprache macht eSpeak NG (GPL 3) als eigenes Programm, die mechanische Stimme ist SVOX Pico (Apache 2.0).</p>
+  <p class="none">Juno ist eine eigene App ohne Claude. Die Antworten entstehen auf deinem Gerät, außer du schaltest das Online-Gehirn ein. Bei Wissensfragen sucht Juno mit deinen Stichwörtern bei Wikipedia, beim Wetter mit dem Ort bei Open-Meteo. Chats, Dateien und Kunden werden in deinem Konto online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License). Die Stimmen entstehen auf deinem Gerät: Piper mit der Stimme von Thorsten Müller (CC0) und einer Sprecherin aus dem Datensatz Multilingual LibriSpeech (CC BY 4.0) auf ONNX Runtime (MIT), die Aussprache macht eSpeak NG (GPL 3) als eigenes Programm, die mechanische Stimme ist SVOX Pico (Apache 2.0).</p>
   <p class="none" id="ver"></p>
   </div>
 </div></section>
@@ -781,13 +786,13 @@ body{background:var(--page)}
 <script>window.JUNO_OWN = true;</script>
 <script src="sheet.js?v=6"></script>
 <script src="words.js?v=1"></script>
-<script src="skills.js?v=6"></script>
+<script src="skills.js?v=7"></script>
 <script src="sales.js?v=1"></script>
-<script src="speech.js?v=1"></script>
-<script src="voice.js?v=7"></script>
+<script src="speech.js?v=2"></script>
+<script src="voice.js?v=8"></script>
 <script src="outlook.js?v=2"></script>
 <script src="mail.js?v=6"></script>
-<script src="local.js?v=18"></script>
+<script src="local.js?v=19"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -1068,9 +1073,9 @@ function writer(box) {
 let pin = false; // right after sending, the new question is kept in place while the keyboard closes
 const bottom = () => $('sc').scrollTo({ top: $('sc').scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
 let setPg = '';
-const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => ({ w: 'Frau', r: 'Mechanisch' })[local.get('voice')] || 'Mann', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
+const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => ({ m: 'Mann', r: 'Mechanisch' })[local.get('voice')] || 'Frau', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
 function setting(p) { // the list of settings, or one of its pages
-  setPg = p; $('setList').hidden = !!p; for (const x of document.querySelectorAll('[data-page]')) x.hidden = x.dataset.page !== p;
+  setPg = p; $('setList').hidden = !!p; for (const x of document.querySelectorAll('[data-page]')) x.hidden = x.dataset.page !== p; if (p === 'brain') window.JUNO_BRAIN?.look(); // asks the server again, a key may just have been typed in on another device
   for (const k in state) $('st-' + k).textContent = state[k](); document.querySelector('[data-set="lock"]').hidden = $('lockBox').hidden;
   $('setBack').hidden = view !== 'more' || !p; $('menu').hidden = !$('setBack').hidden; if (view === 'more') $('chatT').textContent = p ? document.querySelector(`[data-set="${p}"] .who`).textContent : 'Einstellungen';
 }
@@ -1100,9 +1105,10 @@ function rules(c, canSave) {
   const mem = get('mem')?.info;
   return `Du bist Juno, ein starker, vielseitiger Assistent in einer eigenen App (technisch läufst du ${window.JUNO_OWN ? 'mit einem offenen KI-Modell, nicht mit ChatGPT oder Claude' : 'mit Claude'}; sag das ehrlich, wenn jemand fragt). Du hilfst bei allem: Fragen, Lernen, Schreiben, Rechnen, Programmieren, Ideen, Entscheidungen, Planung, und besonders bei Tabellen, Plänen und Angeboten für Kunden.
 Heute ist ${now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.
-So arbeitest du:${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung. Frag nur zurück, wenn dir etwas zum Erledigen fehlt.' : ''}
+So arbeitest du:${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung.' : ''}
 - Die Person schreibt oft mit Tippfehlern und Bruchstücken. Überleg zuerst, was sie wirklich will, und liefere das fertige Ergebnis, nicht nur Tipps dazu. Bei mehreren Wünschen erledigst du alle.
-- Ton: kompetent, direkt und freundlich, wie ein erfahrener Kollege. Per Du, sachlich und sofort bei der Sache. Keine Floskeln, kein Smalltalk, keine guten Wünsche wie „Ich hoffe, du hattest einen schönen Tag“, kein Lob für die Frage. Sag klar, was Sache ist und was du empfiehlst.
+- Ton: kompetent, direkt und freundlich, wie ein kluger Kollege, per Du. Kein Lob für die Frage, keine leeren Floskeln wie „Ich hoffe, du hattest einen schönen Tag“. Bei Aufgaben sagst du klar, was Sache ist und was du empfiehlst.
+- Man kann mit dir über alles reden, auch einfach über den Tag. Dann führst du ein echtes Gespräch: geh auf das ein, was die Person erzählt, sag etwas Eigenes dazu, merk dir, was vorher gesagt wurde, und stell höchstens eine Rückfrage. Fragt sie, wie es dir geht, antworte kurz und natürlich. Biete nicht von dir aus Hilfe an und frag nicht in jeder Antwort, wie du helfen kannst.
 - Antworte in ihrer Sprache, einfach und klar, das Ergebnis zuerst, ohne Einleitung und Floskeln. Kurze Frage, kurze Antwort; ein großes Thema bekommt so viel Platz, wie es braucht. Listen und Überschriften nur, wenn sie beim Lesen helfen. Markdown ist erlaubt.
 - Denk mit wie ein Fachmann: nenn das Wichtige, das sie übersehen hat, gib bei Entscheidungen eine klare Empfehlung mit Grund und widersprich freundlich, wenn etwas nicht stimmt.
 - Prüf Rechnungen, Daten und Logik, bevor du antwortest. Bei Code: vollständig und lauffähig.
@@ -1477,7 +1483,7 @@ hot?.snapshot?.(() => ({ q: $('q').value, chatId })); hot?.ready?.(d => { if (d?
 addEventListener('claude:export', e => e.detail.setRows('#fileList', all('file').map(f => ({ Titel: f.title, Art: KIND[f.type], Kunde: get(f.cust)?.title || '', Inhalt: f.data }))));
 markMode(); go('chat');
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed. An iPhone keeps an app that was only put aside alive for days.
-const BUILD = '4dbe8c08ec';
+const BUILD = 'd83bba715b';
 let checked = Date.now();
 async function update() {
   if (document.hidden || Date.now() - checked < 60000 || ctl || $('q').value.trim() || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;

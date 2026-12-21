@@ -115,14 +115,17 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   }
   window.JUNO_WIKI = wiki;
   // ---- the online brain: the same tools as inside Claude, answered by a large open model behind Juno's own server
-  const ready = (async () => { try { return !!window.JUNO_ACC?.inside() && (await window.JUNO_AI({ action: 'ready' })).ready === true; } catch { return false; } })();
+  let can = false; const look = async () => { try { if (!window.JUNO_ACC?.inside()) return false; const r = await window.JUNO_AI({ action: 'ready' }); can = r.can === true; return r.ready === true; } catch { return false; } }; // can: this person may type in the key
+  let ready = look();
   const brainOn = () => ls.get('brain') === '1';
+  const SENT = 'Deine Nachrichten, im Gespräch das, was du sagst, die Datei, um die es geht, dein Gedächtnis und die Namen und Notizen deiner Kunden gehen dafür an den KI-Dienst Groq (USA).';
+  async function consent() { // asked once, before anything leaves the device
+    if (ls.get('brain') === null) { await new Promise(f => { const d = document.getElementById('cf'); d.addEventListener('close', f, { once: true }); ls.set('brain', '0'); ask('Juno viel schlauer machen?', `Dann beantwortet eine große KI im Internet deine Fragen. ${SENT} Du kannst das jederzeit in den Einstellungen ausschalten.`, () => ls.set('brain', '1'), 'Einschalten'); }); mark(); }
+    return brainOn();
+  }
+  window.JUNO_BRAIN = { use: async () => await ready && consent(), on: async () => await ready && brainOn() };
   async function brain(input, o) { // an answer, or nothing when the model on the device has to do it
-    if (!await ready) return null;
-    if (ls.get('brain') === null) { // asked once, before anything leaves the device
-      await new Promise(f => { const d = document.getElementById('cf'); d.addEventListener('close', f, { once: true }); ls.set('brain', '0'); ask('Juno viel schlauer machen?', 'Dann beantwortet eine große KI im Internet deine Fragen. Deine Nachrichten, die Datei, um die es geht, dein Gedächtnis und die Namen und Notizen deiner Kunden gehen dafür an den KI-Dienst Groq (USA). Du kannst das jederzeit in den Einstellungen ausschalten.', () => ls.set('brain', '1'), 'Einschalten'); }); mark();
-    }
-    if (!brainOn()) return null;
+    if (!await ready || !await consent()) return null;
     const list = (o.tools || []).filter(t => o.about?.file || t.name !== 'bearbeite_tabelle' || all('file').some(f => f.type === 'table')), used = [], msgs = [{ role: 'system', content: input[0].content }]; let left = 7000; const past = [];
     for (const m of input.slice(1).reverse()) { const t = m.content.slice(0, past.length ? 1500 : 12000); if (past.length && (left -= t.length) < 0) break; past.unshift({ role: m.role, content: t }); } msgs.push(...past);
     try {
@@ -168,7 +171,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
     const many = nextN(q); if (many) { if (!JunoMail.box()) return end('Verbinde zuerst dein Postfach, unter „Einstellungen“ → „E-Mails“.'); setTimeout(() => JunoMail.order(many), 300); return end(`Prüf kurz den Text und schalte es ein, dann bestätige ich die nächsten ${many} Anfragen. Annehmen kann nur du selbst: Ich schreibe, dass die Anfrage eingegangen und in Bearbeitung ist.`); }
     if (!file && q.length < 200 && askInbox(q)) { if (!JunoMail.box()) return end('Dein Postfach ist noch nicht verbunden. Das geht unter „Einstellungen“ → „E-Mails“.'); status?.('Schaut ins Postfach'); await JunoMail.load(); if (JunoMail.error) return end(JunoMail.error); const l = JunoMail.mails.filter(m => !m.auto).slice(0, 8); return end(l.length ? `Die neuesten Mails:\n\n${l.map(m => `- **${m.name || m.from}**${m.seen ? '' : ' (neu)'}: ${m.subject.replace(/[*_\[\]`<>]/g, '') || 'Ohne Betreff'}`).join('\n')}\n\nUnter „E-Mails“ kannst du sie öffnen und beantworten.` : 'Aus den letzten 7 Tagen sind keine Mails da, außer Werbung und automatischen.'); }
     const cmd = await Voice.chat(q); if (cmd) return end(cmd);
-    const talk = smalltalk(q, first); if (talk) return end(talk);
+    const talk = !(await ready && brainOn()) && smalltalk(q, first); if (talk) return end(talk); // with the online brain a talk is a real one
     const sale = Sales.chat(q, file?.type === 'table'); if (sale) return end(sale);
     const learn = lesson(q); if (learn?.secret) return end('Passwörter und Bankdaten merke ich mir nicht, das wäre nicht sicher.');
     if (learn) { try { await tool('merke_ueber_mich').execute({ angabe: learn.note }); return end('Das habe ich mir gemerkt und denke ab jetzt daran. Unter „Einstellungen“ kannst du alles ansehen und ändern, was ich weiß.'); } catch (e) { return end(e.message); } }
@@ -240,7 +243,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
     }
     const words = file || cust ? '' : topic(q); let found = [];
     if (words) { status?.('Schlägt nach'); found = await wiki(words, o.signal).catch(() => []); if (o.signal?.aborted) throw { code: 'cancelled' }; }
-    const out = await run([{ role: 'system', content: `Du bist Juno, eine eigene KI, die direkt auf dem Gerät läuft.${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung. Frag nur zurück, wenn dir etwas zum Erledigen fehlt.' : ''} Antworte in der Sprache der Person. Das Ergebnis zuerst, meist in ein bis drei Sätzen; länger nur, wenn die Person ausdrücklich eine ausführliche Erklärung will. Du bist kompetent, direkt und freundlich, wie ein erfahrener Kollege: per Du, sachlich und sofort bei der Sache. Keine Floskeln, kein Smalltalk, keine guten Wünsche, kein Lob für die Frage. Sag klar, was Sache ist und was du empfiehlst. Die Person schreibt oft mit Tippfehlern. Du kennst keine aktuellen Nachrichten und Preise. Wenn du etwas nicht sicher weißt, sag das ehrlich. ${about}${file?.type === 'table' ? ` Die Person hat gerade die Tabelle „${file.title}“ offen. ${describe(table(JSON.parse(file.data))).slice(0, 900)}` : ''}${found.length ? ` Nutze für Fakten nur diese Auszüge aus Wikipedia, wenn sie zur Frage passen. Steht die Antwort nicht darin, sag, dass du es nicht sicher weißt.\n\n${found.map(f => f.text).join('\n\n')}` : ''}` },
+    const out = await run([{ role: 'system', content: `Du bist Juno, eine eigene KI, die direkt auf dem Gerät läuft.${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung.' : ''} Antworte in der Sprache der Person. Das Ergebnis zuerst, meist in ein bis drei Sätzen; länger nur, wenn die Person ausdrücklich eine ausführliche Erklärung will. Du bist kompetent, direkt und freundlich, wie ein kluger Kollege, per Du. Man kann mit dir über alles reden, auch über den Alltag: geh auf das ein, was die Person erzählt, sag kurz etwas Eigenes dazu und stell höchstens eine Rückfrage. Biete nicht von dir aus Hilfe an und frag nicht, wie du helfen kannst. Kein Lob für die Frage, keine leeren Floskeln. Bei Aufgaben sagst du klar, was Sache ist und was du empfiehlst. Die Person schreibt oft mit Tippfehlern. Du kennst keine aktuellen Nachrichten und Preise. Wenn du etwas nicht sicher weißt, sag das ehrlich. ${about}${file?.type === 'table' ? ` Die Person hat gerade die Tabelle „${file.title}“ offen. ${describe(table(JSON.parse(file.data))).slice(0, 900)}` : ''}${found.length ? ` Nutze für Fakten nur diese Auszüge aus Wikipedia, wenn sie zur Frage passen. Steht die Antwort nicht darin, sag, dass du es nicht sicher weißt.\n\n${found.map(f => f.text).join('\n\n')}` : ''}` },
       ...past.slice(-5).map((m, i, a) => ({ role: m.role, content: i === a.length - 1 ? q.slice(0, 5000) : m.content.slice(0, 800) }))], { max: window.JUNO_VOICE ? 110 : 450, warm: found.length ? .1 : .4, on: text => { const c = tidy(text); if (c) o.onText({ text: c }); }, signal: o.signal });
     if (!out.trim()) throw { code: 'empty_completion' }; const neat = tidy(out) || out.trim(), whole = window.JUNO_VOICE && !/[.!?]\s*$/.test(neat) && neat.replace(/[^.!?]*$/, '').trim() || neat; // spoken answers never stop in the middle of a sentence
     o.onText({ text: whole }); return { text: whole, truncated: false, sources: found.slice(0, 2) };
@@ -254,7 +257,13 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   window.claude = { use: async n => ({ sample, downloads, ...window.JUNO_CLOUD })[n] ?? null };
   addEventListener('DOMContentLoaded', () => {
     document.getElementById('q').addEventListener('focus', () => window.JUNO_WARM(), { once: true }); document.getElementById('mic').addEventListener('click', () => window.JUNO_WARM());
-    ready.then(r => { document.getElementById('brainBox').hidden = !r; mark(); }); document.getElementById('brainSw').onclick = () => { ls.set('brain', brainOn() ? '0' : '1'); mark(); };
+    const el = id => document.getElementById(id), show = () => ready.then(r => { el('brainBox').hidden = !r; el('brainNo').hidden = r || can; el('brainKey').hidden = !can; el('brainKeyT').textContent = r ? 'Schlüssel ersetzen' : 'Online-Gehirn einschalten'; el('brainSent').textContent = SENT; mark(); });
+    show(); window.JUNO_BRAIN.look = () => { ready = look(); return show(); }; el('brainSw').onclick = () => { ls.set('brain', brainOn() ? '0' : '1'); mark(); };
+    el('brainKey').onsubmit = async e => { // the key goes straight to Juno's server and is never shown again
+      e.preventDefault(); const f = el('brainK'), k = f.value.trim(), msg = t => { el('brainMsg').textContent = t; }; if (!k) return f.focus(); msg('Prüft den Schlüssel …');
+      try { await window.JUNO_AI({ action: 'key', key: k }); f.value = ''; ls.set('brain', '1'); ready = Promise.resolve(true); await show(); msg('Das Online-Gehirn ist an. Juno antwortet jetzt wie eine große KI und hört im Gespräch selbst zu.'); }
+      catch (x) { msg(x.code === 'bad_key' ? 'Dieser Schlüssel funktioniert nicht. Kopier ihn bei Groq noch einmal ganz, er beginnt mit gsk_.' : x.code === 'not_yours' ? 'Den Schlüssel hat schon jemand anderes eingetragen.' : 'Das hat gerade nicht geklappt. Versuch es gleich noch einmal.'); }
+    };
     const s = document.getElementById('shareBtn'); s.onclick = async () => { try { await navigator.share({ title: 'Juno', url: location.href.split('#')[0] }); } catch (e) { if (e.name !== 'AbortError') copy(location.href.split('#')[0], s.querySelector('.who')); } };
     if (phone) { const b = document.getElementById('mode'); b.onclick = null; b.disabled = true; }
     document.getElementById('attach').onchange = async e => {
