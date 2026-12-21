@@ -58,17 +58,18 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   const crashed = ls.get('loading'); ls.set('loading', null); if (crashed === 'big') ls.set('fast', '1');
   addEventListener('pagehide', () => ls.set('loading', null));
   let w = null, size = '', jobs = new Map(), seq = 0;
-  function setup(want) { // asks once per model, then shows how far the download is
+  function setup(want, signal) { // asks once per model, then shows how far the download is
     return new Promise((ok, no) => {
       const d = document.getElementById('dl'), T = document.getElementById('dlT'), P = document.getElementById('dlP'), go = document.getElementById('dlGo'), x = document.getElementById('dlX'), bar = document.getElementById('dlB'), had = ls.get('has2.' + want) === '1';
       let over = false, lock = null; const end = (f, v) => { if (over) return; over = true; lock?.release(); if (d.open) d.close(); f(v); };
       const quit = () => { w?.terminate(); w = null; size = ''; ls.set('loading', null); end(no, { code: 'setup' }); };
-      const old = () => { T.textContent = 'Geht auf diesem Gerät nicht'; P.textContent = 'Juno rechnet direkt auf dem Gerät und braucht dafür den Grafikchip. Am iPhone geht das ab iOS 26, am Computer mit einem aktuellen Chrome, Edge oder Safari.'; go.hidden = bar.hidden = true; };
+      signal?.addEventListener('abort', () => { if (!over) quit(); }, { once: true }); const show = () => { if (!d.open) d.showModal(); }; // stays out of sight while a stored model starts
+      const old = () => { show(); T.textContent = 'Geht auf diesem Gerät nicht'; P.textContent = 'Juno rechnet direkt auf dem Gerät und braucht dafür den Grafikchip. Am iPhone geht das ab iOS 26, am Computer mit einem aktuellen Chrome, Edge oder Safari.'; go.hidden = bar.hidden = true; };
       const start = () => {
         go.hidden = true; bar.hidden = false; bar.value = 0; T.textContent = had ? 'Juno wacht auf' : 'Junos KI wird geladen'; P.textContent = had ? 'Einen Moment.' : 'Lass die App offen.';
         w?.terminate(); jobs.forEach(j => j.no({ code: 'cancelled' })); jobs.clear(); w = new Worker('worker.js?v=2', { type: 'module' }); size = want; navigator.wakeLock?.request('screen').then(l => { if (over) l.release(); else lock = l; }).catch(() => {}); navigator.storage?.persist?.().catch(() => {});
         w.onerror = e => fail(e.message || '');
-        const fail = m => { const open = [...jobs.values()]; jobs.clear(); open.forEach(j => j.no({ code: 'upstream_error', message: m })); w?.terminate(); w = null; size = ''; ls.set('loading', null); console.warn(m); if (/no-gpu/.test(m)) return old(); T.textContent = 'Das hat nicht geklappt'; P.textContent = /quota/i.test(m) ? `Auf deinem Gerät ist zu wenig Platz. Mach etwa ${MB[want]} MB frei und tipp auf Nochmal.` : /memory|alloc|buffer/i.test(m) ? 'Dein Gerät hat dafür zu wenig Speicher. Stell oben auf „Schnell“ oder schließ andere Apps.' : 'Prüf dein Internet und versuch es nochmal.'; bar.hidden = true; go.hidden = false; go.textContent = 'Nochmal'; };
+        const fail = m => { const open = [...jobs.values()]; jobs.clear(); open.forEach(j => j.no({ code: 'upstream_error', message: m })); w?.terminate(); w = null; size = ''; ls.set('loading', null); console.warn(m); if (over) return; show(); if (/no-gpu/.test(m)) return old(); T.textContent = 'Das hat nicht geklappt'; P.textContent = /quota/i.test(m) ? `Auf deinem Gerät ist zu wenig Platz. Mach etwa ${MB[want]} MB frei und tipp auf Nochmal.` : /memory|alloc|buffer/i.test(m) ? 'Dein Gerät hat dafür zu wenig Speicher. Stell oben auf „Schnell“ oder schließ andere Apps.' : 'Prüf dein Internet und versuch es nochmal.'; bar.hidden = true; go.hidden = false; go.textContent = 'Nochmal'; };
         w.onmessage = ({ data: m }) => {
           if (m.type === 'progress') { const v = Math.min(99, m.part * 100); bar.value = v; P.textContent = `${Math.floor(v)} % von ${MB[want]} MB. Lass die App offen. Bricht es ab, geht es beim nächsten Mal hier weiter.`; }
           else if (m.type === 'stored') { ls.set('has2.' + want, '1'); ls.set('loading', want); bar.value = 100; T.textContent = 'Juno wacht auf'; P.textContent = 'Die KI ist gespeichert. Das Starten dauert einen Moment.'; }
@@ -81,7 +82,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
       x.onclick = quit; d.oncancel = e => { e.preventDefault(); quit(); }; go.onclick = start;
       if (!navigator.gpu) old();
       else { T.textContent = 'Junos KI laden'; P.textContent = `Einmal ${MB[want]} MB, am besten im WLAN. Danach läuft Juno auf deinem Gerät, kostenlos und ohne Limit.`; go.textContent = 'Laden'; go.hidden = false; bar.hidden = true; if (had) start(); }
-      d.showModal();
+      if (!had) show();
     });
   }
   const runNow = (messages, { max = 700, warm = 0, on, signal }) => new Promise((ok, no) => {
@@ -139,7 +140,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   const mark = () => document.getElementById('brainSw')?.setAttribute('aria-checked', brainOn());
   const WHERE = 'Für welchen Ort möchtest du das Wetter?';
   const sample = async (input, o) => {
-    const want = o.modelTier === 'complex' ? 'big' : 'small', run = async (m, x) => { if (!w || size !== want) await setup(want); return runNow(m, x); }; // working on a table needs no model, so it is only loaded when it is really used
+    const want = o.modelTier === 'complex' ? 'big' : 'small', run = async (m, x) => { if (!w || size !== want) await setup(want, x?.signal); return runNow(m, x); }; // working on a table needs no model, so it is only loaded when it is really used
     if (o.signal?.aborted) throw { code: 'cancelled' };
     const said = input.at(-1).content, from = said.length < 300 && !o.about?.file && JunoMail.box() && /mail|nachricht|antwort|beantwort|schreib\w* .*zurück|lies|les |vorlesen/i.test(said) ? byName(JunoMail.mails, said) : null; // "antworte Max, dass …" means the mail in the inbox
     if (from && /\b(lies|les|vorlesen|was (schreibt|will|steht))\b/i.test(said)) { const text = `${from.name || from.from} schreibt, Betreff ${from.subject || 'leer'}:\n\n${from.text.slice(0, 1500).replace(/[*_\[\]`<>#|]/g, '')}`; o.onText({ text }); return { text, truncated: false }; }

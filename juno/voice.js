@@ -9,17 +9,23 @@ const command = q => { // steering the app by word
   if (m) return { go: { aufgaben: 'task', kunden: 'cust', projekte: 'files', dateien: 'files', einstellungen: 'more', chat: 'chat' }[m[1]] || 'mail' };
   if (/^(?:juno,? )?(?:mach|stell|schalt)\w*\s.*\b(dunkel|hell|dunkelmodus|dark ?mode)\b/.test(s) && s.length < 50) return { dark: !/hell/.test(s) };
   if (/^(?:juno,? )?(guten morgen|briefing|tages-?briefing|mein (?:tages)?briefing|gib mir (?:ein|mein|das) (?:tages)?briefing|was steht (?:heute )?an|was liegt (?:heute )?an)\b/.test(s) && s.length < 60) return { brief: true };
+  if (s.length < 70 && (/\bstimme\b/.test(s) && /mach|sprich|rede|nimm|wechsel|änder|ander|männl|weibl|mann|frau/.test(s) && !/text|mail|schreib/.test(s) || /\b(sprich|rede|red)\b.*\b(mann|frau|männlich|weiblich)\b/.test(s))) return { voice: /männ|mann/.test(s) ? 'm' : /weib|frau/.test(s) ? 'w' : 'x' };
   return null;
 };
+function pickVoice(all, man) { // the best German voice of that kind; where the device has none, a lower or higher pitch comes closest
+  const de = all.filter(v => /^de([-_]|$)/i.test(v.lang)), M = /martin|markus|viktor|yannick|conrad|killian|stefan|florian|jonas|bernd|christoph|kasper|klaus|ralf|reed|rocko|eddy|\bmale|männlich/i, W = /anna|petra|helena|katja|hedda|amala|elke|gisela|klarissa|louisa|maja|tanja|seraphina|vicki|marlene|sandy|shelley|flo\b|female|weiblich|google deutsch/i;
+  const fit = de.filter(v => man ? M.test(v.name) && !/female/i.test(v.name) : W.test(v.name)), good = l => l.find(v => /premium|enhanced|neural|natural/i.test(v.name + v.voiceURI)) || l.find(v => !/eloquence|reed|rocko|eddy|sandy|shelley|flo\b/i.test(v.name + v.voiceURI)) || l[0];
+  const v = good(fit); return { voice: v || good(de) || null, pitch: v ? 1 : man ? .7 : 1.1 };
+}
 // </logic7>
 const Voice = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, syn = window.speechSynthesis, d = () => $('voice');
-  let mode = 'idle', rec = null, on = false, level = 0, raf = 0, run = 0, keep = null, heard = '';
-  const TEXT = { idle: 'Tipp auf den Kern und sprich', listen: 'Ich höre zu', think: 'Ich kümmere mich darum', speak: 'Tipp, um mich zu unterbrechen' };
-  const set = m => { mode = m; $('vS').textContent = TEXT[m]; $('vOrb').setAttribute('aria-label', TEXT[m]); };
+  let mode = 'idle', rec = null, on = false, level = 0, mute = false, raf = 0, run = 0, keep = null, heard = '';
+  const TEXT = { idle: 'Tippen und sprechen', listen: 'Ich höre zu', think: 'Einen Moment', speak: '' };
+  const set = m => { mode = m; $('vS').textContent = mute && m !== 'think' && m !== 'speak' ? 'Stumm' : TEXT[m]; $('vOrb').setAttribute('aria-label', TEXT[m] || 'Unterbrechen'); };
   const typed = why => { set('idle'); $('vS').textContent = why; $('vF').hidden = false; };
   function listen() {
-    if (!on) return; if (!SR) return typed('Tipp unten rein und nimm das Mikrofon deiner Tastatur');
+    if (!on) return; if (mute) return set('idle'); if (!SR) return typed('Tipp unten rein und nimm das Mikrofon deiner Tastatur');
     stopRec(); syn?.cancel(); heard = ''; $('vT').textContent = ''; const r = rec = new SR(); r.lang = 'de-DE'; r.interimResults = true; let done = false, bad = '';
     r.onresult = e => { if (rec !== r) return; level = 1; heard = [...e.results].map(x => x[0].transcript).join(' ').trim(); $('vT').textContent = heard; if (e.results[e.results.length - 1].isFinal) { done = true; r.stop(); act(heard); } };
     r.onerror = e => { bad = e.error; };
@@ -35,33 +41,46 @@ const Voice = (() => {
     speak(aloud(t));
   }
   function speak(t) {
-    if (!syn || !t) return set('idle'); syn.cancel(); set('speak'); const u = keep = new SpeechSynthesisUtterance(t), v = syn.getVoices().filter(x => /^de/i.test(x.lang)); u.lang = 'de-DE'; u.voice = v.find(x => /premium|enhanced|neural|natural/i.test(x.name + x.voiceURI)) || v.find(x => x.localService) || v[0] || null; u.rate = 1.05;
+    if (!syn || !t) return set('idle'); syn.cancel(); set('speak'); const u = keep = new SpeechSynthesisUtterance(t), man = local.get('voice') === 'm', { voice, pitch } = pickVoice(syn.getVoices(), man); u.lang = 'de-DE'; u.voice = voice; u.pitch = pitch; u.rate = 1.05;
     u.onboundary = () => level = 1; u.onend = () => { if (on && keep === u && mode === 'speak') document.querySelector('dialog:modal:not(#voice)') ? set('idle') : SR && $('vF').hidden ? listen() : set('idle'); }; u.onerror = () => { if (keep === u && mode === 'speak') set('idle'); }; syn.speak(u);
   }
-  function tap() { if (mode === 'listen') { if (heard) act(heard); else { stopRec(); set('idle'); } } else if (mode === 'think') { run++; ctl?.abort(); set('idle'); } else { keep = null; syn?.cancel(); listen(); } }
-  function paint(now) { // rings, ticks and sparks around a glowing core; how fast and how wide shows what Juno is doing
-    if (!on) return; raf = requestAnimationFrame(paint); const c = $('vC'), k = Math.min(2, devicePixelRatio || 1), n = c.clientWidth; if (!n) return; if (c.width !== n * k) c.width = c.height = n * k;
-    const g = c.getContext('2d'), t = reduce ? 0 : now / 1000, R = n / 2, sp = { idle: .35, listen: .9, think: 2.6, speak: 1.2 }[mode], hue = { idle: 205, listen: 188, think: 262, speak: 200 }[mode]; level *= .94; const beat = level * .5 + (mode === 'idle' ? .06 : .18) * (1 + Math.sin(t * 3.1) * .5 + Math.sin(t * 7.3) * .3);
-    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, n, n); g.translate(R, R); g.globalCompositeOperation = 'lighter'; const col = (a, l = 65) => `hsla(${hue},95%,${l}%,${a})`;
-    const glow = g.createRadialGradient(0, 0, 0, 0, 0, R * (.62 + beat * .3)); glow.addColorStop(0, col(.95, 92)); glow.addColorStop(.16, col(.75)); glow.addColorStop(.45, col(.16)); glow.addColorStop(1, col(0)); g.fillStyle = glow; g.fillRect(-R, -R, n, n);
-    const arc = (r, from, len, w, a) => { g.beginPath(); g.arc(0, 0, R * r, from, from + len); g.lineWidth = w; g.strokeStyle = col(a); g.stroke(); }; g.lineCap = 'round';
-    [[.42, 3, .8, 3, .9], [.55, 2, -.5, 1.5, .6], [.68, 4, .3, 5, .5], [.8, 1, -.22, 1.2, .7], [.92, 5, .14, 2, .35]].forEach(([r, parts, v, w, a], i) => { for (let j = 0; j < parts; j++) arc(r + beat * .05 * (i % 2 ? 1 : -1), t * v * sp + j * Math.PI * 2 / parts, Math.PI * 2 / parts * (.55 + .2 * Math.sin(t + i)), w, a); });
-    for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2 - t * .1 * sp, h = .012 + (mode === 'idle' ? .006 : .045 * (beat * 2) * Math.abs(Math.sin(i * 1.7 + t * 6))); g.beginPath(); g.moveTo(Math.cos(a) * R * .73, Math.sin(a) * R * .73); g.lineTo(Math.cos(a) * R * (.73 + h), Math.sin(a) * R * (.73 + h)); g.lineWidth = 1.4; g.strokeStyle = col(i % 5 ? .4 : .9); g.stroke(); }
-    for (let i = 0; i < 46; i++) { const a = i * 2.399 + t * .25 * sp * (i % 2 ? 1 : -1), r = R * (.3 + ((i * .137 + t * .05 * sp) % 1) * .66); g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, i % 4 ? 1 : 2, 0, 7); g.fillStyle = col(.7, 80); g.fill(); }
+  function tap() { if (moved > 12) { moved = 0; return; } if (mute) return setMute(false); if (mode === 'listen') { if (heard) act(heard); else { stopRec(); set('idle'); } } else if (mode === 'think') { run++; ctl?.abort(); set('idle'); } else { keep = null; syn?.cancel(); listen(); } }
+  // a ball of pixels: it turns, breathes and ripples with what Juno is doing, and a finger can push it about and spin it
+  const N = 1500, B = Array.from({ length: N }, (_, i) => { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996; return { x: Math.cos(a) * r, y, z: Math.sin(a) * r, k: (i * 7919 % 100) / 100, ox: 0, oy: 0, vx: 0, vy: 0 }; });
+  let ry = 0, rx = .25, sy = 0, sx = 0, amp = 0, ring = 0, last = 0, px = null, moved = 0;
+  function paint(now) {
+    if (!on) return; raf = requestAnimationFrame(paint); const c = $('vC'), k = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w) return; if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+    const f = Math.min(3, (now - last) / 16.7 || 1), t = reduce ? 0 : now / 1000, g = c.getContext('2d'), R = Math.min(w, h) * .34; last = now; level *= .93 ** f;
+    amp += ((mute ? .015 : { idle: .012, listen: .02 + level * .05, think: .02, speak: .03 + .05 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1)) + level * .03 }[mode]) - amp) * .08 * f; ring += ((mode === 'think' ? 1 : 0) - ring) * .05 * f;
+    if (!px) { sy *= .97 ** f; sx *= .95 ** f; rx += (.25 - rx) * .02 * f; } ry += (reduce ? 0 : { idle: .003, listen: .005, think: .022, speak: .008 }[mode]) * f + sy * f; rx += sx * f;
+    const cy = Math.cos(ry), ny = Math.sin(ry), cx = Math.cos(rx), nx = Math.sin(rx); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = mute ? '#8a8a92' : '#fff';
+    for (const p of B) {
+      const e = 1 + amp * (Math.sin(p.x * 6 + t * 2.3) + Math.sin(p.y * 7 - t * 1.9) + Math.sin(p.z * 6.500 + t * 2.7)) + (p.k - .5) * .05, flat = 1 - ring * .72; // thinking pulls the ball into a turning disc
+      const X = p.x * e * (1 + ring * .18), Y = p.y * e * flat, Z = p.z * e * (1 + ring * .18), x1 = X * cy + Z * ny, z1 = Z * cy - X * ny, y1 = Y * cx - z1 * nx, z2 = z1 * cx + Y * nx, d1 = 2.6 / (2.6 - z2), bx = w / 2 + x1 * R * d1, by = h / 2 + y1 * R * d1;
+      if (px) { const dx = bx + p.ox - px.x, dy = by + p.oy - px.y, q = Math.hypot(dx, dy) || 1; if (q < 78) { const u = (1 - q / 78) * 3.2 * f; p.vx += dx / q * u; p.vy += dy / q * u; } }
+      p.vx = (p.vx - p.ox * .035 * f) * .9 ** f; p.vy = (p.vy - p.oy * .035 * f) * .9 ** f; p.ox += p.vx * f; p.oy += p.vy * f;
+      const a = Math.max(.08, .5 + z2 * .5), sz = (1.1 + a * 1.500) * d1; g.globalAlpha = a * (.65 + p.k * .35); g.fillRect(bx + p.ox - sz / 2, by + p.oy - sz / 2, sz, sz);
+    }
+    g.globalAlpha = 1;
   }
+  function setMute(m) { mute = m; $('vM').setAttribute('aria-pressed', m); $('vM').setAttribute('aria-label', m ? 'Mikrofon einschalten' : 'Mikrofon stumm schalten'); if (m) { if (mode === 'listen') { stopRec(); $('vT').textContent = ''; set('idle'); } } else if (mode === 'idle') listen(); if (mode === 'idle') set('idle'); }
+  const sample1 = () => { if (!syn) return toast('Dieses Gerät kann nicht vorlesen.'); const p = pickVoice(syn.getVoices(), local.get('voice') === 'm'), u = keep = new SpeechSynthesisUtterance('Hallo, ich bin Juno. So klinge ich.'); syn.cancel(); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = 1.05; syn.speak(u); };
+  const setVoice = v => { local.set('voice', v); $('voF').setAttribute('aria-pressed', v !== 'm'); $('voM').setAttribute('aria-pressed', v === 'm'); };
   function start() {
-    if (on) return; on = true; $('q').blur(); syn?.cancel(); if (syn) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; syn.speak(u); } // iPhones only speak later if a tap started it once
-    root.classList.add('vOn'); look(); $('vA').textContent = $('vT').textContent = ''; $('vO').hidden = true; $('vF').hidden = !!SR; d().showModal(); $('vOrb').focus(); raf = requestAnimationFrame(paint);
+    if (on) return; on = true; mute = false; $('vM').setAttribute('aria-pressed', 'false'); for (const p of B) { p.ox = (Math.random() - .5) * 700; p.oy = (Math.random() - .5) * 900; p.vx = p.vy = 0; } // the pixels fly in $('q').blur(); syn?.cancel(); if (syn) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; syn.speak(u); } // iPhones only speak later if a tap started it once
+    root.classList.add('vOn'); look(); $('vA').textContent = $('vT').textContent = ''; $('vO').hidden = true; $('vF').hidden = !!SR; d().showModal(); d().focus(); raf = requestAnimationFrame(paint);
     if (local.get('voiceOk') || !SR) return listen(); set('idle'); ask('Mit Juno sprechen?', 'Dein Gerät wandelt deine Stimme in Text um. Je nach Browser macht das Apple oder Google im Internet. Juno speichert keine Aufnahme, nur den Text im Chat.', () => { local.set('voiceOk', '1'); listen(); }, 'Los geht’s');
   }
   function stop() { if (!on) return; on = false; run++; stopRec(); keep = null; syn?.cancel(); cancelAnimationFrame(raf); root.classList.remove('vOn'); look(); draw(); }
   addEventListener('DOMContentLoaded', () => {
-    $('mic').onclick = start; $('vOrb').onclick = tap; d().onclose = stop; $('vF').onsubmit = e => { e.preventDefault(); const q = $('vI').value.trim(); if (!q) return; $('vI').value = ''; $('vI').blur(); act(q); };
+    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); setVoice(local.get('voice') === 'm' ? 'm' : 'w'); $('voF').onclick = () => { setVoice('w'); sample1(); }; $('voM').onclick = () => { setVoice('m'); sample1(); };
+    const at = e => { const b = $('vC').getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }, O = $('vOrb'); O.onpointerdown = e => { px = at(e); moved = 0; O.setPointerCapture(e.pointerId); }; O.onpointermove = e => { if (!px) return; const n = at(e), dx = n.x - px.x, dy = n.y - px.y; moved += Math.hypot(dx, dy); sy = dx * .006; sx = -dy * .004; px = n; }; O.onpointerup = O.onpointercancel = () => { px = null; }; d().onclose = stop; $('vF').onsubmit = e => { e.preventDefault(); const q = $('vI').value.trim(); if (!q) return; $('vI').value = ''; $('vI').blur(); act(q); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && on) close(d()); }); syn?.getVoices();
   });
   async function chat1(q) {
     const c = command(q); if (!c) return null;
     if (c.go) { setTimeout(() => { if (on) close(d()); go(c.go); }, 700); return 'Mache ich.'; }
+    if (c.voice) { setVoice(c.voice === 'x' ? local.get('voice') === 'm' ? 'w' : 'm' : c.voice); if (!on) sample1(); return local.get('voice') === 'm' ? 'Okay, ich spreche jetzt als Mann.' : 'Okay, ich spreche jetzt als Frau.'; }
     if ('dark' in c) { $(c.dark ? 'lookD' : 'lookL').click(); return c.dark ? 'Juno ist jetzt dunkel.' : 'Juno ist jetzt hell.'; }
     const h = new Date().getHours(), out = [`**${h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'}!** Heute ist ${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}.`, Sales.today()];
     if (JunoMail.box()) { await JunoMail.load(); const l = JunoMail.mails.filter(m => !m.auto && !m.seen); out.push(JunoMail.error || (l.length ? `**${l.length} ungelesene ${l.length === 1 ? 'Mail' : 'Mails'}**\n\n${l.slice(0, 5).map(m => `- ${(m.name || m.from).replace(/[*_\[\]`<>#|]/g, '')}: ${m.subject.replace(/[*_\[\]`<>#|]/g, '')}`).join('\n')}` : 'Keine ungelesenen Mails.')); }

@@ -47,7 +47,7 @@ assert.deepEqual(S6.when('Freitag Müller anrufen', MO), { due: '2026-12-25', ti
 assert.deepEqual(S6.newTask('Erinnere mich morgen an Müller anrufen', MO), { due: '2026-12-22', title: 'Müller anrufen' }); assert.equal(S6.newTask('Erinnerst du mich morgen?', MO), null); assert.equal(S6.newTask('Was sind Aufgaben', MO), null); assert.equal(S6.stageIn('Müller hat zugesagt'), 'gewonnen');
 const fu = S6.funnel([{ stage: 'angebot', value: 1000 }, { stage: 'gewonnen', value: 500, wonAt: +MO }, { stage: 'gewonnen', value: 9, wonAt: 1 }, { stage: 'verloren', value: 7 }], MO); assert.equal(fu.likely, 500); assert.equal(fu.month, 500); assert.ok(Math.abs(fu.rate - 200 / 3) < 1e-9);
 // voice
-const { aloud, command } = new Function(readFileSync(new URL('voice.js', import.meta.url), 'utf8').split('// </logic7>')[0] + '; return { aloud, command };')();
+const { aloud, command, pickVoice } = new Function(readFileSync(new URL('voice.js', import.meta.url), 'utf8').split('// </logic7>')[0] + '; return { aloud, command, pickVoice };')();
 assert.equal(aloud('**Neuer Preis: 1.400,00 €**\n\n- 20 %: −100,00 €\n- [Link](https://x.de)'), 'Neuer Preis: 1400 Euro. 20 Prozent: minus 100 Euro. Link'); assert.ok(aloud('Das ist ein Satz. '.repeat(90)).length < 760);
 const byName = new Function(readFileSync(new URL('mail.js', import.meta.url), 'utf8').match(/const byName = .*;/)[0] + ' return byName;')();
 assert.equal(byName([{ name: 'Max Berger', from: 'max@x.de' }], 'antworte Max, dass es morgen klappt')?.from, 'max@x.de'); assert.equal(byName([{ name: 'Max Berger', from: 'm@x.de' }], 'was ist das Maximum'), undefined);
@@ -55,4 +55,6 @@ assert.equal(command('Öffne meine Aufgaben').go, 'task'); assert.equal(command(
 assert.equal(findIn('such mir alle Mails von Müller'), 'Müller'); assert.equal(findIn('finde die E-Mail über Rechnung 44?'), 'Rechnung 44'); assert.equal(findIn('Zeig mir meine Mails'), '');
 assert.equal(holiday('Traust du dir zu, wenn ich im Urlaub bin, meine Mails zu checken?').ask, true); assert.match(holiday('Ich bin bis 5.1. im Urlaub').until, /-01-05$/); assert.equal(holiday('Schreib eine Mail, dass ich im Urlaub bin'), null); assert.equal(holiday('Wohin im Urlaub?'), null); assert.match(holiday('ich bin bis Freitag im Urlaub, check meine Mails').until, /^\d{4}/);
 assert.deepEqual(due([ml(1, 'x@y.de', 'Hallo')], { left: 5, from: 0, all: true }, 'a@b.de').length, 1);
+assert.equal(command('sprich als Mann').voice, 'm'); assert.equal(command('Mach eine weibliche Stimme').voice, 'w'); assert.equal(command('nimm eine andere Stimme').voice, 'x'); assert.equal(command('Schreib einen Text über meine Stimme und den Mann'), null);
+const vo = [{ name: 'Alex', lang: 'en-US' }, { name: 'Anna', lang: 'de-DE' }, { name: 'Martin', lang: 'de-DE' }]; assert.equal(pickVoice(vo, true).voice.name, 'Martin'); assert.equal(pickVoice(vo, false).voice.name, 'Anna'); assert.equal(pickVoice(vo.slice(0, 2), true).pitch, .7); assert.equal(pickVoice([], true).voice, null);
 console.log('ok');
