@@ -42,28 +42,40 @@ const Voice = (() => {
     const m = chat()?.msgs.at(-1), t = m?.r === 'ai' ? m.t : $('say').textContent || 'Das hat nicht geklappt.'; const f = m?.r === 'ai' && get(m.f.at(-1), 'file'); $('vO').hidden = !f; $('vO').onclick = () => { close(d()); openFile(f.id); };
     speak(aloud(t));
   }
-  const bits = t => (t.match(/[^.!?]+[.!?]*\s*/g) || [t]).reduce((l, x) => { if (l.length && (l.at(-1) + x).length < 160) l[l.length - 1] += x; else l.push(x); return l; }, []).map(x => x.trim()).filter(Boolean); // short pieces: long ones stop half way in some browsers
-  const hush = () => { syn?.cancel(); Pico.stop(); };
+  const bits = t => (t.match(/[^.!?]+[.!?]*\s*/g) || [t]).flatMap(x => x.length > 100 ? x.split(/(?<=[,;:])\s+/).map((y, i, a) => i < a.length - 1 ? y + ' ' : y) : [x]).reduce((l, x) => { if (l.length && (l.at(-1) + x).length < (l.length === 1 ? 90 : 160)) l[l.length - 1] += x; else l.push(x); return l; }, []).map(x => x.trim()).filter(Boolean); // short pieces, the first one shortest: long ones stop half way in some browsers, and a short start is heard sooner
+  const hush = () => { syn?.cancel(); Speech.stop(); };
   function speak(t) {
-    if (!t) return set('idle'); const l = bits(t); let own = kind() === 'r'; if (!syn && !own) { $('vT').textContent = t; return set('idle'); } // the mechanical voice is Juno's own, the others are the phone's
-    hush(); syn?.resume?.(); set('speak'); const p = pickVoice(syn?.getVoices() || [], kind()), my = keep = {}; let n = 0, began = own;
+    if (!t) return set('idle'); const l = bits(t), k = kind(); let own = Speech.has(k); if (!syn && !own) { $('vT').textContent = t; return set('idle'); } // Juno's own voice where it is loaded, the phone's otherwise
+    hush(); syn?.resume?.(); set('speak'); const p = pickVoice(syn?.getVoices() || [], k), my = keep = {}, made = [], job = i => made[i] ||= Speech.make(l[i], k); let n = 0, began = own;
     const next = async () => {
-      if (!on || keep !== my) return; if (n >= l.length) { $('vT').textContent = ''; Pico.stop(); return document.querySelector('dialog:modal:not(#voice)') || mute || !SR || !$('vF').hidden ? set('idle') : setTimeout(() => on && keep === my && mode === 'speak' && listen(), 350); } // a moment of quiet, so Juno does not hear itself
-      if (own) { $('vT').textContent = l[n]; try { await Pico.say(l[n]); } catch { own = false; if (!syn) n = l.length; return next(); } if (keep === my) { n++; next(); } return; }
+      if (!on || keep !== my) return; if (n >= l.length) { $('vT').textContent = ''; Speech.stop(); return document.querySelector('dialog:modal:not(#voice)') || mute || !SR || !$('vF').hidden ? set('idle') : setTimeout(() => on && keep === my && mode === 'speak' && listen(), 350); } // a moment of quiet, so Juno does not hear itself
+      if (own) {
+        try { const a = await job(n); if (keep !== my) return; $('vT').textContent = l[n]; const end = Speech.play(a); if (n + 1 < l.length) job(n + 1).catch(() => {}); await end; } // the next piece is worked out while this one is heard
+        catch { if (keep !== my) return; own = false; if (!syn) n = l.length; return next(); }
+        if (keep === my) { n++; next(); } return;
+      }
       const u = new SpeechSynthesisUtterance(l[n]); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = p.rate; my.u = u;
       u.onstart = () => { began = true; $('vT').textContent = l[n]; }; u.onboundary = () => level = 1; u.onend = () => { n++; next(); }; u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') { n++; next(); } }; syn.speak(u);
     };
     setTimeout(next, mode === 'listen' ? 250 : 120);
     setTimeout(() => { if (on && keep === my && !began && !own) { keep = null; hush(); $('vT').textContent = t; set('idle'); $('vS').textContent = 'Tipp auf die Kugel, dann lese ich es vor'; again = t; } }, 3500); // the phone refused to speak without a fresh tap
   }
+  // a human voice is a download of its own: offered once when talking starts, and whenever one is picked in the settings
+  const note = (v, k) => { const t = v === true ? '' : v === false ? 'Die Stimme ließ sich nicht laden' : `Stimme lädt … ${Math.round(v * 100)} %`; if (on && mode !== 'think' && mode !== 'speak') $('vS').textContent = t || (mute ? 'Stumm' : TEXT[mode]); $('voP').textContent = v === true ? 'Die Stimme ist geladen.' : t; };
+  const LOAD = 'Einmal etwa 95 MB, am besten im WLAN. Danach klingt Juno wie ein Mensch, auf jedem Gerät gleich. Bis dahin spricht die Stimme deines Geräts.';
+  function prepare(then) {
+    const k = kind(); Speech.unlock(); if (k === 'r') { Speech.warm(); return then(); }
+    if (Speech.has(k) || local.get('voiceHas.' + k) === '1') { Speech.fetch(k, note); return then(); }
+    if (local.get('voiceAsk') === '1') return then(); local.set('voiceAsk', '1'); $('cf').addEventListener('close', then, { once: true }); ask('Menschliche Stimme laden?', LOAD, () => { local.set('voiceHas.' + k, '1'); Speech.fetch(k, note); }, 'Laden'); // agreed once, it is fetched again by itself should the download break off
+  }
   let again = '';
-  function tap() { if (moved > 12) { moved = 0; return; } if (kind() === 'r') Pico.unlock(); if (mute) return setMute(false); if (again && mode === 'idle') { const t = again; again = ''; return speak(t); } if (mode === 'listen') { if (heard) act(heard); else { stopRec(); set('idle'); } } else if (mode === 'think') { run++; ctl?.abort(); set('idle'); } else { keep = null; hush(); listen(); } }
+  function tap() { if (moved > 12) { moved = 0; return; } Speech.unlock(); if (mute) return setMute(false); if (again && mode === 'idle') { const t = again; again = ''; return speak(t); } if (mode === 'listen') { if (heard) act(heard); else { stopRec(); set('idle'); } } else if (mode === 'think') { run++; ctl?.abort(); set('idle'); } else { keep = null; hush(); listen(); } }
   // a ball of pixels: it turns, breathes and ripples with what Juno is doing, and a finger can push it about and spin it
   const N = 1500, B = Array.from({ length: N }, (_, i) => { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996; return { x: Math.cos(a) * r, y, z: Math.sin(a) * r, k: (i * 7919 % 100) / 100, ox: 0, oy: 0, vx: 0, vy: 0 }; });
   let ry = 0, rx = .25, sy = 0, sx = 0, amp = 0, ring = 0, last = 0, px = null, moved = 0;
   function paint(now) {
     if (!on) return; raf = requestAnimationFrame(paint); const c = $('vC'), k = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w) return; if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
-    const f = Math.min(3, (now - last) / 16.7 || 1), t = reduce ? 0 : now / 1000, g = c.getContext('2d'), R = Math.min(w, h) * .34; last = now; level = Math.max(level * .93 ** f, Pico.loud());
+    const f = Math.min(3, (now - last) / 16.7 || 1), t = reduce ? 0 : now / 1000, g = c.getContext('2d'), R = Math.min(w, h) * .34; last = now; level = Math.max(level * .93 ** f, Speech.loud());
     amp += ((mute ? .015 : { idle: .012, listen: .02 + level * .05, think: .02, speak: .03 + .05 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1)) + level * .03 }[mode]) - amp) * .08 * f; ring += ((mode === 'think' ? 1 : 0) - ring) * .05 * f;
     if (!px) { sy *= .97 ** f; sx *= .95 ** f; rx += (.25 - rx) * .02 * f; } ry += (reduce ? 0 : { idle: .003, listen: .005, think: .022, speak: .008 }[mode]) * f + sy * f; rx += sx * f;
     const cy = Math.cos(ry), ny = Math.sin(ry), cx = Math.cos(rx), nx = Math.sin(rx); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = mute ? '#8a8a92' : '#fff';
@@ -77,19 +89,24 @@ const Voice = (() => {
     g.globalAlpha = 1;
   }
   function setMute(m) { mute = m; $('vM').setAttribute('aria-pressed', m); $('vM').setAttribute('aria-label', m ? 'Mikrofon einschalten' : 'Mikrofon stumm schalten'); if (m) { if (mode === 'listen') { stopRec(); $('vT').textContent = ''; set('idle'); } } else if (mode === 'idle') listen(); if (mode === 'idle') set('idle'); }
-  const sample1 = () => { const T = 'Hallo, ich bin Juno. So klinge ich.'; if (kind() === 'r') { Pico.unlock(); hush(); const my = keep = {}; return void Pico.say(T).catch(() => keep === my && phone(T)).finally(() => keep === my && Pico.stop()); } phone(T); };
+  const sample1 = () => { // what the picked voice sounds like; a human voice is offered for loading first
+    const T = 'Hallo, ich bin Juno. So klinge ich.', k = kind(), my = keep = {}; Speech.unlock(); hush(); keep = my;
+    const own = () => keep === my && kind() === k && Speech.make(T, k).then(a => keep === my && Speech.play(a)).catch(() => keep === my && phone(T)).finally(() => keep === my && Speech.stop());
+    if (Speech.has(k)) return void own(); const got = v => { note(v, k); if (v === true && kind() === k && !on && setPg === 'voice') { hush(); keep = my; own(); } }; // the sample follows once the voice has arrived, if its page is still open
+    if (local.get('voiceHas.' + k) === '1') return Speech.fetch(k, got); phone(T); if (!on) ask('Menschliche Stimme laden?', LOAD, () => { local.set('voiceHas.' + k, '1'); $('voP').textContent = 'Stimme lädt …'; Speech.fetch(k, got); }, 'Laden');
+  };
   const phone = T => { if (!syn) return toast('Dieses Gerät kann nicht vorlesen.'); const p = pickVoice(syn.getVoices(), kind()), u = keep = new SpeechSynthesisUtterance(T); hush(); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = p.rate; syn.speak(u); };
-  const KINDS = [['voF', 'w'], ['voM', 'm'], ['voR', 'r']], NAME = { w: 'Frau', m: 'Mann', r: 'Mechanisch' }, kind = () => ({ m: 'm', w: 'w' })[local.get('voice')] || 'r', setVoice = v => { local.set('voice', v); for (const [id, k] of KINDS) $(id).setAttribute('aria-pressed', v === k); };
+  const KINDS = [['voF', 'w'], ['voM', 'm'], ['voR', 'r']], NAME = { w: 'Frau', m: 'Mann', r: 'Mechanisch' }, kind = () => ({ w: 'w', r: 'r' })[local.get('voice')] || 'm', setVoice = v => { local.set('voice', v); for (const [id, k] of KINDS) $(id).setAttribute('aria-pressed', v === k); };
   function start() {
     if (on) return; on = true; mute = false; $('vM').setAttribute('aria-pressed', 'false'); for (const p of B) { p.ox = (Math.random() - .5) * 700; p.oy = (Math.random() - .5) * 900; p.vx = p.vy = 0; } // the pixels fly in
-    $('q').blur(); hush(); if (kind() === 'r') Pico.unlock(); if (syn) { const u = new SpeechSynthesisUtterance('.'); u.volume = 0; u.lang = 'de-DE'; syn.speak(u); syn.resume?.(); } // iPhones only speak later if a tap started it once
+    $('q').blur(); hush(); Speech.unlock(); if (syn) { const u = new SpeechSynthesisUtterance('.'); u.volume = 0; u.lang = 'de-DE'; syn.speak(u); syn.resume?.(); } // iPhones only speak later if a tap started it once
     root.classList.add('vOn'); look(); $('vT').textContent = ''; again = ''; $('vO').hidden = true; $('vF').hidden = !!SR; d().showModal(); d().focus(); raf = requestAnimationFrame(paint);
-    if (local.get('voiceOk') || !SR) return listen(); set('idle'); ask('Mit Juno sprechen?', 'Dein Gerät wandelt deine Stimme in Text um. Je nach Browser macht das Apple oder Google im Internet. Juno speichert keine Aufnahme, nur den Text im Chat.', () => { local.set('voiceOk', '1'); listen(); }, 'Los geht’s');
+    if (local.get('voiceOk') || !SR) return prepare(listen); set('idle'); ask('Mit Juno sprechen?', 'Dein Gerät wandelt deine Stimme in Text um. Je nach Browser macht das Apple oder Google im Internet. Juno speichert keine Aufnahme, nur den Text im Chat.', () => { local.set('voiceOk', '1'); setTimeout(() => prepare(listen), 50); }, 'Los geht’s');
   }
   function stop() { if (!on) return; on = false; run++; stopRec(); keep = null; hush(); cancelAnimationFrame(raf); root.classList.remove('vOn'); look(); draw(); }
   addEventListener('DOMContentLoaded', () => {
-    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); if (local.get('voiceSet') !== '2') { local.set('voiceSet', '2'); local.set('voice', 'r'); } // Juno sounds mechanical until someone picks another voice
-    $('vV').onclick = () => { setVoice({ w: 'm', m: 'r', r: 'w' }[kind()]); if (kind() === 'r') Pico.unlock(); if (mode === 'think') return void ($('vS').textContent = 'Stimme: ' + NAME[kind()]); stopRec(); speak(`Stimme: ${NAME[kind()]}.`); };
+    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); if (local.get('voiceSet') !== '3') { local.set('voiceSet', '3'); local.set('voice', 'm'); } // Juno speaks with its human voice until someone picks another
+    $('vV').onclick = () => { setVoice({ w: 'm', m: 'r', r: 'w' }[kind()]); if (mode === 'think') return void ($('vS').textContent = 'Stimme: ' + NAME[kind()]); stopRec(); hush(); prepare(() => speak(`Stimme: ${NAME[kind()]}.`)); };
     setVoice(kind()); for (const [id, k] of KINDS) $(id).onclick = () => { setVoice(k); sample1(); };
     const at = e => { const b = $('vC').getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }, O = $('vOrb'); O.onpointerdown = e => { px = at(e); moved = 0; O.setPointerCapture(e.pointerId); }; O.onpointermove = e => { if (!px) return; const n = at(e), dx = n.x - px.x, dy = n.y - px.y; moved += Math.hypot(dx, dy); sy = dx * .006; sx = -dy * .004; px = n; }; O.onpointerup = O.onpointercancel = () => { px = null; }; d().onclose = stop; $('vF').onsubmit = e => { e.preventDefault(); const q = $('vI').value.trim(); if (!q) return; $('vI').value = ''; $('vI').blur(); act(q); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && on) close(d()); }); syn?.getVoices();
@@ -103,5 +120,5 @@ const Voice = (() => {
     if (JunoMail.box()) { await JunoMail.load(); const l = JunoMail.mails.filter(m => !m.auto && !m.seen); out.push(JunoMail.error || (l.length ? `**${l.length} ungelesene ${l.length === 1 ? 'Mail' : 'Mails'}**\n\n${l.slice(0, 5).map(m => `- ${(m.name || m.from).replace(/[*_\[\]`<>#|]/g, '')}: ${m.subject.replace(/[*_\[\]`<>#|]/g, '')}`).join('\n')}` : 'Keine ungelesenen Mails.')); }
     return out.join('\n\n');
   }
-  return { start, chat: chat1, get mode() { return mode; } };
+  return { start, chat: chat1, bits, get mode() { return mode; } };
 })();
