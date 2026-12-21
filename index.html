@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Klar Tagesplaner</title>
-<meta name="theme-color" content="#1d1d1f">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,12 +19,12 @@
   --line:color-mix(in srgb,var(--ink) 9%,transparent);
   --display:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;
   --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,sans-serif;
-  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);--on:#fff;--bar:#1d1d1f;--today:#ff3b30;--tabGap:max(10px,calc(env(safe-area-inset-bottom) - 10px));--tabs:calc(68px + var(--tabGap));--glass:color-mix(in srgb,var(--bg) 60%,transparent);--blur:blur(22px) saturate(1.9);--edge:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.3),0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent);color-scheme:light}
-:root.rose{--page:#faf2f5;--surface:#f8f1f4;--muted:#746d72;--accent:#d43469;--soft:#fdeef3;--bar:#d43469}
-:root.blue{--page:#eff4fb;--surface:#eff4fb;--muted:#667085;--accent:#0a6cff;--soft:#e6f0ff;--bar:#0a6cff}
-:root.green{--page:#eff6f1;--surface:#eff6f1;--muted:#66796c;--accent:#17803f;--soft:#e2f4e8;--bar:#17803f}
-:root.violet{--page:#f4f1fb;--surface:#f4f1fb;--muted:#6f6a85;--accent:#7a4dff;--soft:#eee8ff;--bar:#7a4dff}
-:root.sunset{--page:#fbf3ee;--surface:#fbf3ee;--muted:#80706a;--accent:#d9480f;--soft:#ffe8dd;--bar:#d9480f}
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);--on:#fff;--bar:#000;--today:#ff3b30;--tabGap:max(10px,calc(env(safe-area-inset-bottom) - 10px));--tabs:calc(68px + var(--tabGap));--glass:color-mix(in srgb,var(--bg) 60%,transparent);--blur:blur(22px) saturate(1.9);--edge:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.3),0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent);color-scheme:light}
+:root.rose{--page:#faf2f5;--surface:#f8f1f4;--muted:#746d72;--accent:#d43469;--soft:#fdeef3}
+:root.blue{--page:#eff4fb;--surface:#eff4fb;--muted:#667085;--accent:#0a6cff;--soft:#e6f0ff}
+:root.green{--page:#eff6f1;--surface:#eff6f1;--muted:#66796c;--accent:#17803f;--soft:#e2f4e8}
+:root.violet{--page:#f4f1fb;--surface:#f4f1fb;--muted:#6f6a85;--accent:#7a4dff;--soft:#eee8ff}
+:root.sunset{--page:#fbf3ee;--surface:#fbf3ee;--muted:#80706a;--accent:#d9480f;--soft:#ffe8dd}
 :root.night{--page:#0b1020;--bg:#151b30;--surface:#1f2947;--ink:#eef1ff;--muted:#9aa3c7;--accent:#8ab4ff;--soft:#2a3558;--on:#0b1020;--bar:#0b1020;--edge:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.07),0 0 0 .5px rgba(0,0,0,.6);color-scheme:dark}
 :root.dark{--page:#000;--bg:#1c1c1e;--surface:#2c2c2e;--ink:#f5f5f7;--muted:#9a9aa1;--accent:#ececf0;--soft:#3a3a3c;--on:#000;--bar:#000000;--edge:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.07),0 0 0 .5px rgba(0,0,0,.6);color-scheme:dark}
 *{box-sizing:border-box;margin:0}
@@ -166,6 +166,8 @@ main{flex:1;padding:12px 0 18px}
 .ai{flex:none;align-self:center;display:grid;place-items:center;width:24px;height:38px;margin-left:10px;color:var(--accent)}
 .ai svg{width:18px;height:18px}
 .ai+input{padding-left:2px}
+.plain .ai{width:0;margin-left:6px}
+.plain .ai svg{display:none}
 .time{flex:none;display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--muted);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .time.set{color:var(--ink)}
 .time svg{width:16px;height:16px;flex:none}
@@ -1011,12 +1013,12 @@ function party() { // petals when a day is completely done
 
 // ---- the planner: fixed rules on this phone, see rules()
 // What the planner may see and touch: open leftovers, the next 30 days, and the selected day.
-function context(day) {
+function context() {
   const t = today();
-  return items.filter(i => i.date === day || (i.date >= t && i.date <= addDays(t, 30)) || (!i.done && i.date < t))
+  return items.filter(i => i.date === sel || (i.date >= t && i.date <= addDays(t, 30)) || (!i.done && i.date < t))
     .sort((a, b) => a.date + order(a) < b.date + order(b) ? -1 : 1).slice(0, 80);
 }
-const ask = (cmd, text, day = sel) => { const known = context(day); return cleanReply(rules(cmd, text, known, day, new Date()), known); };
+const ask = (cmd, text) => { const known = context(); return cleanReply(rules(cmd, text, known, sel, new Date()), known); };
 const isNew = a => !items.some(i => i.date === a.date && i.time === a.time && i.title.toLowerCase() === a.title.toLowerCase());
 const differs = c => { const i = find(c.id); return i && core(i) !== core(c); };
 // What a planner result would do, as [when, what] pairs, so Klar can ask before doing it.
@@ -1117,6 +1119,7 @@ function tab(name) {
   for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.v === name);
   $('tabs').style.setProperty('--i', [...$('tabs').children].findIndex(b => b.dataset.v === name)); // the pane behind the chosen tab slides there
   $('add').hidden = name !== 'plan' && name !== 'cal';
+  $('add').classList.toggle('plain', name === 'cal'); $('q').placeholder = name === 'cal' ? 'Neuer Eintrag' : 'Was steht an?'; // no spark where Klar does not read along
   if (name === 'cal') { calM = sel.slice(0, 8) + '01'; calDay = sel; drawCal(); }
   if (name === 'friends') loadSocial();
   scrollTo(0, name === 'klar' ? document.body.scrollHeight : 0);
@@ -1148,29 +1151,21 @@ function setTime(v) { // from the wheel: for the entry being changed, otherwise 
 }
 
 // ---- wiring
-// The bar understands what the chat understands. A plain entry goes in as typed; whatever Klar has to work out (a day, a time, several entries)
-// it asks about first; a question is answered in the chat.
+// On Plan the bar understands what the chat understands. A plain entry goes in as typed; whatever Klar has to work out (a day, a time, several entries)
+// it asks about first; a question is answered in the chat. On the Calendar screen Klar stays out: everything goes in as typed, on the day picked there.
 // shortcut: a title that starts like a question ("was", "wie", "ist" …) is answered instead of entered; picking a time enters it as typed. Give titles their own switch if this gets in the way.
 $('add').onsubmit = e => {
   e.preventDefault();
   const onCal = !$('v-cal').hidden, day = onCal ? calDay : sel, text = $('q').value.trim().replace(/\s+/g, ' ');
   const clear = () => { $('q').value = pickT = ''; showTime(); say(''); };
-  const r = text && !pickT ? ask('', text, day) : null, n = r ? preview(r).length : 0;
+  const r = text && !pickT && !onCal ? ask('', text) : null, n = r ? preview(r).length : 0;
   if (!r || (n === 1 && r.add.length === 1 && r.add[0].date === day && r.add[0].title.toLowerCase() === text.toLowerCase())) { // written by hand: exactly as typed
     const it = norm({ id: newId(), title: text, date: day, time: pickT });
     if (!it) { const b = $('box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); say('Schreib erst, was ansteht.'); return $('q').focus(); }
     items.push(it); save(); clear(); render(); sound('add');
     return;
   }
-  if (n) {
-    const dates = [...r.add.filter(isNew), ...r.change.filter(differs)].map(i => i.date).sort();
-    return approve(r, done => {
-      clear();
-      if (!done) return;
-      toast(done.text, 'Rückgängig', done.undo);
-      if (onCal && !dates.includes(calDay)) { calDay = dates[0]; calM = calDay.slice(0, 8) + '01'; drawCal(); } // show the day it landed on, as Plan does
-    });
-  }
+  if (n) return approve(r, done => { clear(); if (done) toast(done.text, 'Rückgängig', done.undo); });
   if (r.add.length) return say('Das steht schon so drin.');
   if (!r.note) return say('Das habe ich nicht verstanden. Schreib zum Beispiel „morgen 16 Uhr Training“.');
   clear(); tab('klar'); msg('me', text); msg('klar', r.note); // a question: Klar answers in the chat
@@ -1274,7 +1269,7 @@ $('tryNote').onclick = async () => { // the reminder of the evening before, sent
 };
 
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
-const BUILD = '1b32144db1';
+const BUILD = '393016c46f';
 let checked = Date.now();
 async function update() {
   if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
