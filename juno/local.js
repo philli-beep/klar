@@ -57,8 +57,13 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   // the mark is only left behind when the device threw the app out while the model was starting
   const crashed = ls.get('loading'); ls.set('loading', null); if (crashed === 'big') ls.set('fast', '1');
   addEventListener('pagehide', () => ls.set('loading', null));
-  let w = null, size = '', jobs = new Map(), seq = 0;
-  function setup(want, signal) { // asks once per model, then shows how far the download is
+  let w = null, size = '', jobs = new Map(), seq = 0, booting = null; // booting: the model while it starts, so that nothing is asked of it too early
+  const boot = (want, signal, quiet) => booting = setup(want, signal, quiet).finally(() => { booting = null; });
+  window.JUNO_WARM = async () => { // a model that is already on the device starts before the first question is sent, without any window
+    const want = ls.get('fast') === '1' ? 'small' : 'big'; if (w || booting || !navigator.gpu || ls.get('has2.' + want) !== '1' || await ready.then(r => r && brainOn())) return;
+    if (!w && !booting) boot(want, null, true).catch(() => {});
+  };
+  function setup(want, signal, quiet) { // asks once per model, then shows how far the download is
     return new Promise((ok, no) => {
       const d = document.getElementById('dl'), T = document.getElementById('dlT'), P = document.getElementById('dlP'), go = document.getElementById('dlGo'), x = document.getElementById('dlX'), bar = document.getElementById('dlB'), had = ls.get('has2.' + want) === '1';
       let over = false, lock = null; const end = (f, v) => { if (over) return; over = true; lock?.release(); if (d.open) d.close(); f(v); };
@@ -69,11 +74,11 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
         go.hidden = true; bar.hidden = false; bar.value = 0; T.textContent = had ? 'Juno wacht auf' : 'Junos KI wird geladen'; P.textContent = had ? 'Einen Moment.' : 'Lass die App offen.';
         w?.terminate(); jobs.forEach(j => j.no({ code: 'cancelled' })); jobs.clear(); w = new Worker('worker.js?v=2', { type: 'module' }); size = want; navigator.wakeLock?.request('screen').then(l => { if (over) l.release(); else lock = l; }).catch(() => {}); navigator.storage?.persist?.().catch(() => {});
         w.onerror = e => fail(e.message || '');
-        const fail = m => { const open = [...jobs.values()]; jobs.clear(); open.forEach(j => j.no({ code: 'upstream_error', message: m })); w?.terminate(); w = null; size = ''; ls.set('loading', null); console.warn(m); if (over) return; show(); if (/no-gpu/.test(m)) return old(); T.textContent = 'Das hat nicht geklappt'; P.textContent = /quota/i.test(m) ? `Auf deinem Gerät ist zu wenig Platz. Mach etwa ${MB[want]} MB frei und tipp auf Nochmal.` : /memory|alloc|buffer/i.test(m) ? 'Dein Gerät hat dafür zu wenig Speicher. Stell oben auf „Schnell“ oder schließ andere Apps.' : 'Prüf dein Internet und versuch es nochmal.'; bar.hidden = true; go.hidden = false; go.textContent = 'Nochmal'; };
+        const fail = m => { const open = [...jobs.values()]; jobs.clear(); open.forEach(j => j.no({ code: 'upstream_error', message: m })); w?.terminate(); w = null; size = ''; ls.set('loading', null); console.warn(m); if (over) return; if (quiet) return quit(); show(); if (/no-gpu/.test(m)) return old(); T.textContent = 'Das hat nicht geklappt'; P.textContent = /quota/i.test(m) ? `Auf deinem Gerät ist zu wenig Platz. Mach etwa ${MB[want]} MB frei und tipp auf Nochmal.` : /memory|alloc|buffer/i.test(m) ? 'Dein Gerät hat dafür zu wenig Speicher. Stell oben auf „Schnell“ oder schließ andere Apps.' : 'Prüf dein Internet und versuch es nochmal.'; bar.hidden = true; go.hidden = false; go.textContent = 'Nochmal'; };
         w.onmessage = ({ data: m }) => {
           if (m.type === 'progress') { const v = Math.min(99, m.part * 100); bar.value = v; P.textContent = `${Math.floor(v)} % von ${MB[want]} MB. Lass die App offen. Bricht es ab, geht es beim nächsten Mal hier weiter.`; }
           else if (m.type === 'stored') { ls.set('has2.' + want, '1'); ls.set('loading', want); bar.value = 100; T.textContent = 'Juno wacht auf'; P.textContent = 'Die KI ist gespeichert. Das Starten dauert einen Moment.'; }
-          else if (m.type === 'ready') end(ok);
+          else if (m.type === 'ready') { if (quiet) ls.set('loading', null); end(ok); }
           else if (m.type === 'error' && m.load) fail(m.message);
           else { const j = jobs.get(m.id); if (!j) return; if (m.type === 'text') j.on?.(m.text); else { jobs.delete(m.id); ls.set('loading', null); m.type === 'done' ? j.ok(m.text) : j.no({ code: 'upstream_error', message: m.message }); } }
         };
@@ -126,7 +131,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
         const body = { messages: msgs, tools: n < 6 ? list.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) : undefined };
         try { r = await window.JUNO_AI(body, o.signal); } catch (e) { if (e.status !== 429 || !e.wait || e.wait > 25) throw e; o.about?.status?.('Wartet kurz'); await new Promise(f => setTimeout(f, e.wait * 1000 + 500)); if (o.signal?.aborted) throw { code: 'cancelled' }; r = await window.JUNO_AI(body, o.signal); }
         const m = r.message; if (!m) throw Error('empty');
-        if (!m.tool_calls?.length) { const text = String(m.content || '').trim(); if (!text) throw Error('empty'); o.onText({ text }); return { text, truncated: r.cut === true }; }
+        if (!m.tool_calls?.length) { const text = tidy(String(m.content || '')) || String(m.content || '').trim(); if (!text) throw Error('empty'); o.onText({ text }); return { text, truncated: r.cut === true }; }
         msgs.push({ role: 'assistant', content: m.content || '', tool_calls: m.tool_calls });
         for (const c of m.tool_calls) { let out; try { const t = list.find(x => x.name === c.function.name); if (!t) throw Error('Dieses Werkzeug gibt es nicht.'); out = await t.execute(JSON.parse(c.function.arguments || '{}'), { signal: o.signal }); used.push(c.function.name); } catch (e) { out = { fehler: String(e?.message || e) }; } msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out ?? null).slice(0, 12000) }); }
       }
@@ -140,7 +145,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   const mark = () => document.getElementById('brainSw')?.setAttribute('aria-checked', brainOn());
   const WHERE = 'Für welchen Ort möchtest du das Wetter?';
   const sample = async (input, o) => {
-    const want = o.modelTier === 'complex' ? 'big' : 'small', run = async (m, x) => { if (!w || size !== want) await setup(want, x?.signal); return runNow(m, x); }; // working on a table needs no model, so it is only loaded when it is really used
+    const want = o.modelTier === 'complex' ? 'big' : 'small', run = async (m, x) => { if (booting) await booting.catch(() => {}); if (!w || size !== want) await boot(want, x?.signal); return runNow(m, x); }; // working on a table needs no model, so it is only loaded when it is really used
     if (o.signal?.aborted) throw { code: 'cancelled' };
     const said = input.at(-1).content, from = said.length < 300 && !o.about?.file && JunoMail.box() && /mail|nachricht|antwort|beantwort|schreib\w* .*zurück|lies|les |vorlesen/i.test(said) ? byName(JunoMail.mails, said) : null; // "antworte Max, dass …" means the mail in the inbox
     if (from && /\b(lies|les|vorlesen|was (schreibt|will|steht))\b/i.test(said)) { const text = `${from.name || from.from} schreibt, Betreff ${from.subject || 'leer'}:\n\n${from.text.slice(0, 1500).replace(/[*_\[\]`<>#|]/g, '')}`; o.onText({ text }); return { text, truncated: false }; }
@@ -235,9 +240,10 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
     }
     const words = file || cust ? '' : topic(q); let found = [];
     if (words) { status?.('Schlägt nach'); found = await wiki(words, o.signal).catch(() => []); if (o.signal?.aborted) throw { code: 'cancelled' }; }
-    const out = await run([{ role: 'system', content: `Du bist Juno, eine eigene KI, die direkt auf dem Gerät läuft.${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung. Frag nur zurück, wenn dir etwas zum Erledigen fehlt.' : ''} Antworte in der Sprache der Person, klar und kurz, das Wichtigste zuerst. Du bist kompetent, direkt und freundlich, wie ein erfahrener Kollege: per Du, sachlich und sofort bei der Sache. Keine Floskeln, kein Smalltalk, keine guten Wünsche, kein Lob für die Frage. Sag klar, was Sache ist und was du empfiehlst. Die Person schreibt oft mit Tippfehlern. Du kennst keine aktuellen Nachrichten und Preise. Wenn du etwas nicht sicher weißt, sag das ehrlich. ${about}${file?.type === 'table' ? ` Die Person hat gerade die Tabelle „${file.title}“ offen. ${describe(table(JSON.parse(file.data))).slice(0, 900)}` : ''}${found.length ? ` Nutze für Fakten nur diese Auszüge aus Wikipedia, wenn sie zur Frage passen. Steht die Antwort nicht darin, sag, dass du es nicht sicher weißt.\n\n${found.map(f => f.text).join('\n\n')}` : ''}` },
-      ...past.slice(-5).map((m, i, a) => ({ role: m.role, content: i === a.length - 1 ? q.slice(0, 5000) : m.content.slice(0, 800) }))], { max: 900, warm: found.length ? .1 : .4, on: text => text.trim() && o.onText({ text }), signal: o.signal });
-    if (!out.trim()) throw { code: 'empty_completion' }; return { text: out, truncated: false, sources: found.slice(0, 2) };
+    const out = await run([{ role: 'system', content: `Du bist Juno, eine eigene KI, die direkt auf dem Gerät läuft.${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung. Frag nur zurück, wenn dir etwas zum Erledigen fehlt.' : ''} Antworte in der Sprache der Person. Das Ergebnis zuerst, meist in ein bis drei Sätzen; länger nur, wenn die Person ausdrücklich eine ausführliche Erklärung will. Du bist kompetent, direkt und freundlich, wie ein erfahrener Kollege: per Du, sachlich und sofort bei der Sache. Keine Floskeln, kein Smalltalk, keine guten Wünsche, kein Lob für die Frage. Sag klar, was Sache ist und was du empfiehlst. Die Person schreibt oft mit Tippfehlern. Du kennst keine aktuellen Nachrichten und Preise. Wenn du etwas nicht sicher weißt, sag das ehrlich. ${about}${file?.type === 'table' ? ` Die Person hat gerade die Tabelle „${file.title}“ offen. ${describe(table(JSON.parse(file.data))).slice(0, 900)}` : ''}${found.length ? ` Nutze für Fakten nur diese Auszüge aus Wikipedia, wenn sie zur Frage passen. Steht die Antwort nicht darin, sag, dass du es nicht sicher weißt.\n\n${found.map(f => f.text).join('\n\n')}` : ''}` },
+      ...past.slice(-5).map((m, i, a) => ({ role: m.role, content: i === a.length - 1 ? q.slice(0, 5000) : m.content.slice(0, 800) }))], { max: window.JUNO_VOICE ? 110 : 450, warm: found.length ? .1 : .4, on: text => { const c = tidy(text); if (c) o.onText({ text: c }); }, signal: o.signal });
+    if (!out.trim()) throw { code: 'empty_completion' }; const neat = tidy(out) || out.trim(), whole = window.JUNO_VOICE && !/[.!?]\s*$/.test(neat) && neat.replace(/[^.!?]*$/, '').trim() || neat; // spoken answers never stop in the middle of a sentence
+    o.onText({ text: whole }); return { text: whole, truncated: false, sources: found.slice(0, 2) };
   };
   sample.limits = async () => ({ tools: { maxCount: 9 } });
   const downloads = { async save({ filename, data }) {
@@ -247,6 +253,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
   } };
   window.claude = { use: async n => ({ sample, downloads, ...window.JUNO_CLOUD })[n] ?? null };
   addEventListener('DOMContentLoaded', () => {
+    document.getElementById('q').addEventListener('focus', () => window.JUNO_WARM(), { once: true }); document.getElementById('mic').addEventListener('click', () => window.JUNO_WARM());
     ready.then(r => { document.getElementById('brainBox').hidden = !r; mark(); }); document.getElementById('brainSw').onclick = () => { ls.set('brain', brainOn() ? '0' : '1'); mark(); };
     const s = document.getElementById('shareBtn'); s.onclick = async () => { try { await navigator.share({ title: 'Juno', url: location.href.split('#')[0] }); } catch (e) { if (e.name !== 'AbortError') copy(location.href.split('#')[0], s.querySelector('.who')); } };
     if (phone) { const b = document.getElementById('mode'); b.onclick = null; b.disabled = true; }

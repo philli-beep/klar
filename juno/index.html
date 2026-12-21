@@ -540,7 +540,7 @@ body{background:var(--page)}
 #vS{min-height:20px;font-size:14px;color:var(--muted)}#vT{min-height:3.6em;max-width:28ch;font-size:21px;line-height:1.35;text-align:center;overflow-wrap:anywhere;animation:fade .3s}
 #vA{flex:none;max-height:20vh;width:100%;max-width:520px;overflow-y:auto;overscroll-behavior:contain;padding:4px;font-size:15px;line-height:1.5;color:var(--muted)}
 #voice .addF{width:100%;max-width:520px}#voice .pill:not(.primary){background:#1c1c1e}
-.vBar{display:flex;justify-content:center;gap:28px;padding-top:12px}.vBtn{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#1c1c1e;color:#fff}
+.vBar{display:flex;justify-content:center;gap:22px;padding-top:12px}.vBtn{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#1c1c1e;color:#fff}
 .vBtn svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.vBtn .cut{opacity:0}#vM[aria-pressed="true"]{background:#fff;color:#000}#vM[aria-pressed="true"] .cut{opacity:1}
 /* projects at the right: a drawer on a phone, docked beside the chat on a wide screen */
 #file[open],#proj[open]{animation:fromR .35s var(--ease)}
@@ -677,6 +677,7 @@ body{background:var(--page)}
   </div>
   <div data-page="info" hidden>
   <p class="none">Juno ist eine eigene App ohne Claude. Die Antworten entstehen auf deinem Gerät, außer du schaltest das Online-Gehirn ein. Bei Wissensfragen sucht Juno mit deinen Stichwörtern bei Wikipedia, beim Wetter mit dem Ort bei Open-Meteo. Chats, Dateien und Kunden werden in deinem Konto online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License).</p>
+  <p class="none" id="ver"></p>
   </div>
 </div></section>
 <nav class="dock" id="dock" aria-label="Bereiche">
@@ -757,7 +758,7 @@ body{background:var(--page)}
   <p id="vT" aria-live="polite"></p><p id="vS" role="status"></p>
   <button type="button" class="pill" id="vO" hidden>Ergebnis öffnen</button>
   <form id="vF" class="addF" autocomplete="off" hidden><label class="sr" for="vI">Was soll Juno machen?</label><input class="field" id="vI" maxlength="500" placeholder="Was soll ich machen?"><button class="pill primary">Los</button></form>
-  <div class="vBar"><button type="button" class="vBtn" id="vM" aria-pressed="false" aria-label="Mikrofon stumm schalten"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v2.500"/><path class="cut" d="M4.500 4.500l15 15"/></svg></button>
+  <div class="vBar"><button type="button" class="vBtn" id="vV" aria-label="Stimme wechseln"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.500" cy="8.500" r="3.500"/><path d="M3.500 19.500a6 6 0 0 1 12 0M17 6.500a4 4 0 0 1 0 6M19.500 4a7.500 7.500 0 0 1 0 11"/></svg></button><button type="button" class="vBtn" id="vM" aria-pressed="false" aria-label="Mikrofon stumm schalten"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v2.500"/><path class="cut" d="M4.500 4.500l15 15"/></svg></button>
   <button type="button" class="vBtn" data-close aria-label="Sprachmodus beenden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg></button></div>
 </dialog>
 
@@ -780,12 +781,12 @@ body{background:var(--page)}
 <script>window.JUNO_OWN = true;</script>
 <script src="sheet.js?v=6"></script>
 <script src="words.js?v=1"></script>
-<script src="skills.js?v=5"></script>
+<script src="skills.js?v=6"></script>
 <script src="sales.js?v=1"></script>
-<script src="voice.js?v=4"></script>
+<script src="voice.js?v=5"></script>
 <script src="outlook.js?v=2"></script>
 <script src="mail.js?v=6"></script>
-<script src="local.js?v=17"></script>
+<script src="local.js?v=18"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -1056,7 +1057,7 @@ function writer(box) {
     a.slice(k).forEach(x => x.remove()); d.append(...b.slice(k));
   };
   const step = () => {
-    shown = Math.min(want.length, shown + Math.max(1.2, (want.length - shown) / 28)); paint();
+    shown = Math.min(want.length, shown + Math.max(3, (want.length - shown) / 12)); paint();
     if (shown < want.length) run = requestAnimationFrame(step); else { run = 0; done.splice(0).forEach(f => f()); }
   };
   return { add(t) { if (!t.startsWith(want)) shown = Math.min(shown, t.length); want = t; box.querySelector('.think')?.remove(); if (reduce || document.hidden) { shown = want.length; paint(); } else if (!run) run = requestAnimationFrame(step); },
@@ -1066,7 +1067,7 @@ function writer(box) {
 let pin = false; // right after sending, the new question is kept in place while the keyboard closes
 const bottom = () => $('sc').scrollTo({ top: $('sc').scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
 let setPg = '';
-const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => ({ m: 'Mann', r: 'Mechanisch' })[local.get('voice')] || 'Frau', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
+const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => ({ m: 'Mann', w: 'Frau' })[local.get('voice')] || 'Mechanisch', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
 function setting(p) { // the list of settings, or one of its pages
   setPg = p; $('setList').hidden = !!p; for (const x of document.querySelectorAll('[data-page]')) x.hidden = x.dataset.page !== p;
   for (const k in state) $('st-' + k).textContent = state[k](); document.querySelector('[data-set="lock"]').hidden = $('lockBox').hidden;
@@ -1475,7 +1476,7 @@ hot?.snapshot?.(() => ({ q: $('q').value, chatId })); hot?.ready?.(d => { if (d?
 addEventListener('claude:export', e => e.detail.setRows('#fileList', all('file').map(f => ({ Titel: f.title, Art: KIND[f.type], Kunde: get(f.cust)?.title || '', Inhalt: f.data }))));
 markMode(); go('chat');
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed. An iPhone keeps an app that was only put aside alive for days.
-const BUILD = '5cf609e2ee';
+const BUILD = 'ac6f538037';
 let checked = Date.now();
 async function update() {
   if (document.hidden || Date.now() - checked < 60000 || ctl || $('q').value.trim() || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;
@@ -1483,7 +1484,9 @@ async function update() {
   try { const m = /const BUILD = '(\w+)'/.exec(await (await fetch('./', { cache: 'no-store' })).text()); if (m && m[1] !== BUILD && Date.now() - (Number(local.get('fresh')) || 0) > 300000) { local.set('fresh', String(Date.now())); location.reload(); } } catch {} // at most once in five minutes, should the server hand out two versions for a while
 }
 document.addEventListener('visibilitychange', update); addEventListener('pageshow', e => e.persisted && update());
-if (Date.now() - (Number(local.get('fresh')) || 0) < 15000) toast('Juno ist jetzt auf dem neuesten Stand.');
+setTimeout(() => { checked = 0; update(); }, 5000); setInterval(update, 300000); // also right after the start, should the phone have opened a stored copy, and while Juno stays open
+$('ver').textContent = 'Version ' + BUILD.slice(0, 6);
+if (local.get('build') !== BUILD) { if (local.get('build') || local.get('auth')) setTimeout(() => toast(`Juno wurde aktualisiert. Version ${BUILD.slice(0, 6)}.`), 2200); local.set('build', BUILD); } // so that everyone sees a new version has arrived
 </script>
 </body>
 </html>

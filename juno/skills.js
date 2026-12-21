@@ -76,6 +76,12 @@ function readMail(out, q) { // the model's answer -> the parts of an e-mail; the
 }
 const plain = s => s.replace(/^#+\s*/gm, '').replace(/\*\*|__|`/g, '').replace(/^\s*[-*]\s+/gm, '- ').trim();
 function tableText(t) { const v = calc(t); return v.filter(r => r.some(x => x !== '')).map(r => r.map((x, i) => x === '' || x?.err ? '' : `${/^(position|artikel|name)$/i.test(t.cols[i]) ? '' : t.cols[i].replace(/\s*€/, '') + ': '}${show(x, t.cols[i])}${euro(t.cols[i]) ? ' €' : ''}`).filter(Boolean).join(', ')).join('\n'); }
+// ---- clean answers: greetings, praise for the question, good wishes and offers of more help are cut out, and so are emojis
+const FILLER = /^(hallo|hi|hey|guten (tag|morgen|abend))\b[^.!?]{0,25}[.!?]*$|^(natürlich|na klar|klar|gerne?|sehr gerne?|aber gerne?|kein problem|selbstverständlich|sicher|absolut|okay|alles klar|super|verstanden)[.!,]*$|^(das ist |was für )?eine? (sehr |wirklich |echt )?(gute|tolle|interessante|spannende|berechtigte|wichtige|schöne) frage\b|^(ich hoffe|hoffentlich)\b|^(lass|sag) (es )?(mich|mir) (gerne? |einfach )?(wissen|bescheid)|^(wenn|falls|sollte(st)?) du (noch )?(weitere |mehr |noch )?(fragen|hilfe|unterstützung|etwas|was|infos|informationen)\b|^(ich )?(stehe|bin) (dir )?(gerne? |jederzeit |immer )*(zur verfügung|für dich da)|^(viel (erfolg|spaß|glück|freude)|schönen tag|hab(e)? (noch )?einen schönen|einen schönen (tag|abend)|bis bald|alles gute|pass auf dich auf|liebe grüße)\b|^(gern geschehen|schön,? dass du (fragst|da bist|schreibst)|danke für deine (frage|nachricht)|freut mich,? dass)\b|^(kann ich (dir )?(sonst )?noch (bei )?(etwas|irgendwas|was|irgendetwas)|wie kann ich (dir )?(sonst noch |noch |heute |weiter )*(helfen|behilflich sein|weiterhelfen)|womit kann ich (dir )?(sonst noch |noch |heute )*(helfen|dienen))\b|^(zögere nicht|melde dich (gerne? )?(einfach|jederzeit))/i;
+function tidy(t) {
+  const out = t.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').split('\n').map(l => /^\s*([-*#|>]|\d+\.\s)|```/.test(l) ? l : (l.match(/[^.!?]+[.!?]*\s*/g) || [l]).filter(x => !FILLER.test(x.trim().replace(/^[*_]+|[*_]+$/g, ''))).join('')).join('\n');
+  return out.replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, ' ').trim();
+}
 // ---- small talk: answered at once, short and to the point, in changing words
 const TALK = [
   [/^(hi|hallo|hallöchen|hey|heyho|moin|servus|na|guten tag|guten abend|grüß dich|hallo zusammen)( juno)?$/, n => [`Hallo${n}. Was kann ich für dich tun?`, `Hi${n}. Womit fangen wir an?`, `Hallo${n}. Was steht an?`]],

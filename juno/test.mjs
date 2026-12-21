@@ -12,7 +12,7 @@ assert.equal(page('<!DOCTYPE html><html><script>let a ='), '');
 
 // what skills.js does, with the app's own table code around it
 const app = readFileSync(new URL('index.html', import.meta.url), 'utf8'), sheet = readFileSync(new URL('sheet.js', import.meta.url), 'utf8'), sk = readFileSync(new URL('skills.js', import.meta.url), 'utf8');
-const K = new Function(app.slice(app.indexOf('const colName ='), app.indexOf('function norm(o)')) + sheet.slice(sheet.indexOf('// <logic3>'), sheet.indexOf('// </logic3>')) + sk + '; return { fonts, offer, mergeTables, overview, lesson, wants, readMail, tableText, calc, table, smalltalk };')();
+const K = new Function(app.slice(app.indexOf('const colName ='), app.indexOf('function norm(o)')) + sheet.slice(sheet.indexOf('// <logic3>'), sheet.indexOf('// </logic3>')) + sk + '; return { fonts, offer, mergeTables, overview, lesson, wants, readMail, tableText, calc, table, smalltalk, tidy };')();
 const f = q => K.fonts(q);
 assert.equal(f('Schreib mir Auto auf einer anderen Schrift').word, 'Auto'); assert.ok(f('Schreib mir Auto auf einer anderen Schrift').list.length > 8);
 assert.deepEqual(f('schreib „Müller“ in Schreibschrift').list, [['Schreibschrift', '𝓜𝓾̈𝓵𝓵𝓮𝓻']]);
@@ -65,6 +65,10 @@ const st = (q, n) => K.smalltalk(q, n, l => l[0]);
 assert.equal(st('Hallo!', 'Phil'), 'Hallo, Phil. Was kann ich für dich tun?'); assert.equal(st('hey juno'), 'Hallo. Was kann ich für dich tun?'); assert.equal(st('Wie gehts dir?'), 'Gut, danke. Was brauchst du?'); assert.equal(st('danke dir'), 'Gern.'); assert.match(st('Wer bist du?'), /Juno/); assert.match(st('du bist dumm'), /mein Fehler/); assert.match(st('erzähl mir einen Witz'), /\?/);
 for (const q of ['Hallo, mach mir eine Tabelle für Kunden', 'Danke, und jetzt sortier nach Datum', 'Wie geht Excel?', 'Schreib einen Witz in die Mail an Max', 'Was kannst du mir über Berlin sagen', 'gut']) assert.equal(st(q) === null || q === 'gut', true, q);
 assert.equal(st('Wie geht das mit der Marge'), null); assert.equal(st('super Angebot für Müller: 3 Fenster je 5 €'), null);
+// clean answers
+assert.equal(K.tidy('Hallo Phil! Das ist eine gute Frage. Der Eiffelturm ist 330 Meter hoch. Ich hoffe, du hattest einen schönen Tag! 😊'), 'Der Eiffelturm ist 330 Meter hoch.');
+assert.equal(K.tidy('Natürlich! Die Marge ist 60 %, das sind 1.200,50 € z. B. bei 3 Stück. Wenn du weitere Fragen hast, melde dich gerne. Viel Erfolg!'), 'Die Marge ist 60 %, das sind 1.200,50 € z. B. bei 3 Stück.');
+assert.equal(K.tidy('Gerne!\n\n- Punkt eins\n- Ich hoffe, das bleibt\n\nLass mich wissen, ob das passt.'), '- Punkt eins\n- Ich hoffe, das bleibt'); assert.equal(K.tidy('Klar, das geht so: Öffne die Datei.'), 'Klar, das geht so: Öffne die Datei.'); assert.equal(K.tidy('Hallo!'), ''); assert.equal(K.tidy('Ich hoffe, das'), '');
 // the build stamp must match the files, or apps that are still open would never notice a new version. Set it with: node juno/test.mjs --stamp
 const here = new URL('.', import.meta.url), STAMP = /(const BUILD = ')\w*/, shell = readFileSync(new URL('index.html', here), 'utf8'), digest = createHash('sha256');
 for (const f of readdirSync(here).filter(f => /\.(js|html)$/.test(f)).sort()) digest.update(f === 'index.html' ? shell.replace(STAMP, '$1') : readFileSync(new URL(f, here)));

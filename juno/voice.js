@@ -76,7 +76,7 @@ const Voice = (() => {
   }
   function setMute(m) { mute = m; $('vM').setAttribute('aria-pressed', m); $('vM').setAttribute('aria-label', m ? 'Mikrofon einschalten' : 'Mikrofon stumm schalten'); if (m) { if (mode === 'listen') { stopRec(); $('vT').textContent = ''; set('idle'); } } else if (mode === 'idle') listen(); if (mode === 'idle') set('idle'); }
   const sample1 = () => { if (!syn) return toast('Dieses Gerät kann nicht vorlesen.'); const p = pickVoice(syn.getVoices(), kind()), u = keep = new SpeechSynthesisUtterance('Hallo, ich bin Juno. So klinge ich.'); syn.cancel(); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = p.rate; syn.speak(u); };
-  const KINDS = [['voF', 'w'], ['voM', 'm'], ['voR', 'r']], kind = () => ({ m: 'm', r: 'r' })[local.get('voice')] || 'w', setVoice = v => { local.set('voice', v); for (const [id, k] of KINDS) $(id).setAttribute('aria-pressed', v === k); };
+  const KINDS = [['voF', 'w'], ['voM', 'm'], ['voR', 'r']], NAME = { w: 'Frau', m: 'Mann', r: 'Mechanisch' }, kind = () => ({ m: 'm', w: 'w' })[local.get('voice')] || 'r', setVoice = v => { local.set('voice', v); for (const [id, k] of KINDS) $(id).setAttribute('aria-pressed', v === k); };
   function start() {
     if (on) return; on = true; mute = false; $('vM').setAttribute('aria-pressed', 'false'); for (const p of B) { p.ox = (Math.random() - .5) * 700; p.oy = (Math.random() - .5) * 900; p.vx = p.vy = 0; } // the pixels fly in
     $('q').blur(); syn?.cancel(); if (syn) { const u = new SpeechSynthesisUtterance('.'); u.volume = 0; u.lang = 'de-DE'; syn.speak(u); syn.resume?.(); } // iPhones only speak later if a tap started it once
@@ -85,7 +85,9 @@ const Voice = (() => {
   }
   function stop() { if (!on) return; on = false; run++; stopRec(); keep = null; syn?.cancel(); cancelAnimationFrame(raf); root.classList.remove('vOn'); look(); draw(); }
   addEventListener('DOMContentLoaded', () => {
-    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); setVoice(kind()); for (const [id, k] of KINDS) $(id).onclick = () => { setVoice(k); sample1(); };
+    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); if (local.get('voiceSet') !== '2') { local.set('voiceSet', '2'); local.set('voice', 'r'); } // Juno sounds mechanical until someone picks another voice
+    $('vV').onclick = () => { setVoice({ w: 'm', m: 'r', r: 'w' }[kind()]); if (mode === 'think') return void ($('vS').textContent = 'Stimme: ' + NAME[kind()]); stopRec(); speak(`Stimme: ${NAME[kind()]}.`); };
+    setVoice(kind()); for (const [id, k] of KINDS) $(id).onclick = () => { setVoice(k); sample1(); };
     const at = e => { const b = $('vC').getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }, O = $('vOrb'); O.onpointerdown = e => { px = at(e); moved = 0; O.setPointerCapture(e.pointerId); }; O.onpointermove = e => { if (!px) return; const n = at(e), dx = n.x - px.x, dy = n.y - px.y; moved += Math.hypot(dx, dy); sy = dx * .006; sx = -dy * .004; px = n; }; O.onpointerup = O.onpointercancel = () => { px = null; }; d().onclose = stop; $('vF').onsubmit = e => { e.preventDefault(); const q = $('vI').value.trim(); if (!q) return; $('vI').value = ''; $('vI').blur(); act(q); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && on) close(d()); }); syn?.getVoices();
   });
