@@ -1,5 +1,5 @@
 // The person's own mailbox. The app password stays on this device and goes to Juno's server only for the moment of reading or sending.
-const MAILBOX = { gmail: ['Gmail', 'Google-Konto → Sicherheit → Bestätigung in zwei Schritten einschalten, dann „App-Passwörter“ öffnen.'], icloud: ['iCloud', 'account.apple.com → Anmeldung und Sicherheit → „App-spezifische Passwörter“. Lesen geht direkt, zum Senden öffnet sich deine Mail-App.'], gmx: ['GMX', 'In den GMX-Einstellungen „POP3/IMAP“ erlauben. Mit Zwei-Faktor brauchst du ein App-Passwort.'], webde: ['WEB.DE', 'In den WEB.DE-Einstellungen „POP3/IMAP“ erlauben. Mit Zwei-Faktor brauchst du ein App-Passwort.'], ionos: ['IONOS', 'Das Passwort deines E-Mail-Postfachs.'], strato: ['STRATO', 'Das Passwort deines E-Mail-Postfachs.'], tonline: ['T-Online', 'Das „Passwort für E-Mail-Programme“ aus dem Telekom-Kundencenter.'] };
+const MAILBOX = { outlook: ['Outlook, Hotmail, Microsoft 365', 'Du meldest dich direkt bei Microsoft an, ohne App-Passwort. Etwa einmal am Tag fragt Microsoft neu nach.'], gmail: ['Gmail', 'Google-Konto → Sicherheit → Bestätigung in zwei Schritten einschalten, dann „App-Passwörter“ öffnen.'], icloud: ['iCloud', 'account.apple.com → Anmeldung und Sicherheit → „App-spezifische Passwörter“. Lesen geht direkt, zum Senden öffnet sich deine Mail-App.'], gmx: ['GMX', 'In den GMX-Einstellungen „POP3/IMAP“ erlauben. Mit Zwei-Faktor brauchst du ein App-Passwort.'], webde: ['WEB.DE', 'In den WEB.DE-Einstellungen „POP3/IMAP“ erlauben. Mit Zwei-Faktor brauchst du ein App-Passwort.'], ionos: ['IONOS', 'Das Passwort deines E-Mail-Postfachs.'], strato: ['STRATO', 'Das Passwort deines E-Mail-Postfachs.'], tonline: ['T-Online', 'Das „Passwort für E-Mail-Programme“ aus dem Telekom-Kundencenter.'] };
 const RECEIPT = 'Guten Tag,\n\nvielen Dank für Ihre Anfrage. Sie ist bei uns eingegangen und in Bearbeitung. Wir melden uns so bald wie möglich.\n\nViele Grüße';
 // <logic5> pure, checked by test.mjs
 const due = (mails, rule, me) => { // which new mails get the confirmation the person ordered: real requests, once per sender, never robots
@@ -9,13 +9,14 @@ const due = (mails, rule, me) => { // which new mails get the confirmation the p
 };
 const nextN = q => { const m = /(?:nächsten?|kommenden)\s+(\d{1,2}|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn)\s+(?:\S+\s+)?(?:angebote?|preisangebote?|anfragen?|aufträge|mails?|e-?mails?|kunden)/i.exec(q); return m && /nimm|annehm|bestätig|antwort|beantwort|sag/i.test(q) ? Math.min(50, Number(m[1]) || ['zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn'].indexOf(m[1].toLowerCase()) + 2) : 0; };
 const askInbox = q => /\b(neue|ungelesene|letzte[n]?|meine)\s+(e-?)?(mails?|post)\b|posteingang|postfach|(schau|guck|check|prüf|zeig)\S*\s.*\b(e-?)?mails?\b/i.test(q) && !/schreib|beantwort|entwurf/i.test(q);
+const byName = (mails, q) => { const s = ' ' + q.toLowerCase().replace(/[^\p{L}\d@.]+/gu, ' ') + ' '; return mails.find(m => !m.auto && [m.name, ...m.name.split(/\s+/), m.from].some(n => n.length > 2 && s.includes(' ' + n.toLowerCase() + ' '))); };
 // </logic5>
 const JunoMail = (() => {
   const box = () => { try { return JSON.parse(local.get('mail') || 'null'); } catch { return null; } }, rule = () => { try { return JSON.parse(local.get('mailRule') || 'null'); } catch { return null; } };
   const setRule = r => { if (r) local.set('mailRule', JSON.stringify(r)); else try { localStorage.removeItem('juno.mailRule'); } catch {} };
   let mails = [], next = 0, busyNow = null, error = '', open = 0;
-  const call = (body, b = box()) => window.JUNO_AI({ provider: b.provider, user: b.user, pass: b.pass, ...body }, undefined, 'juno-mail');
-  const why = e => e?.code === 'login' ? 'Adresse oder App-Passwort stimmt nicht.' : e?.status === 404 ? 'Der Mail-Anschluss ist noch nicht freigeschaltet.' : 'Das Postfach ist gerade nicht erreichbar.';
+  const call = (body, b = box()) => b.provider === 'outlook' ? Outlook.call(body) : window.JUNO_AI({ provider: b.provider, user: b.user, pass: b.pass, ...body }, undefined, 'juno-mail');
+  const why = e => e?.code === 'again' ? 'Melde dich in den Einstellungen neu bei Microsoft an.' : e?.code === 'login' ? 'Adresse oder App-Passwort stimmt nicht.' : e?.status === 404 ? 'Der Mail-Anschluss ist noch nicht freigeschaltet.' : 'Das Postfach ist gerade nicht erreichbar.';
   const load = () => busyNow ||= (async () => { // one reader at a time, also across open windows
     const b = box(); if (!b) return;
     try {
@@ -51,20 +52,21 @@ const JunoMail = (() => {
     ask(`Nächste ${n} Anfragen bestätigen?`, `Juno schickt dann ohne weitere Nachfrage an jeden Absender einmal diesen Text:\n\n${text}\n\nDas ist nur eine Eingangsbestätigung, kein Auftrag wird angenommen. Es klappt, solange Juno offen ist.`, async () => { await busyNow; await load(); if (error) return toast(error); setRule({ left: n, from: next, text, done: [] }); local.set('mailText', text); paint(); draw(); }, 'Einschalten');
   }
   function paint() {
-    const b = box(), u = rule(); if (!$('mBox')) return; $('mBox').hidden = !!b; $('mBoxOn').hidden = !b; if (b) { $('mWho').textContent = b.user; $('mState').textContent = error || `${MAILBOX[b.provider]?.[0]} verbunden`; } $('mRn').textContent = u?.left ? `Noch ${u.left}` : 'Aus'; $('mRoff').hidden = !u?.left;
+    const b = box(), u = rule(); if (!$('mBox')) return; $('mBox').hidden = !!b; $('mBoxOn').hidden = !b; if (b) { $('mWho').textContent = b.user; $('mState').textContent = error || `${MAILBOX[b.provider]?.[0]} verbunden`; } $('mRe').hidden = b?.provider !== 'outlook' || !error; $('mRn').textContent = u?.left ? `Noch ${u.left}` : 'Aus'; $('mRoff').hidden = !u?.left;
   }
   addEventListener('DOMContentLoaded', () => {
-    const P = $('mP'); P.append(...Object.entries(MAILBOX).map(([k, v]) => { const o = el('option', '', v[0]); o.value = k; return o; })); const tip = () => $('mTip').textContent = MAILBOX[P.value][1]; P.onchange = tip; tip(); $('mRt').value = local.get('mailText') || RECEIPT;
+    const P = $('mP'); P.append(...Object.entries(MAILBOX).map(([k, v]) => { const o = el('option', '', v[0]); o.value = k; return o; })); P.value = 'gmail'; const tip = () => { const ms = P.value === 'outlook'; $('mTip').textContent = MAILBOX[P.value][1]; $('mU').hidden = $('mW').hidden = $('mHint').hidden = ms; $('mU').required = $('mW').required = !ms; $('mGo').textContent = ms ? 'Mit Microsoft anmelden' : 'Verbinden'; }; P.onchange = tip; tip(); $('mRt').value = local.get('mailText') || RECEIPT;
     $('mForm').onsubmit = async e => {
-      e.preventDefault(); const b = { provider: P.value, user: $('mU').value.trim(), pass: P.value === 'gmail' || P.value === 'icloud' ? $('mW').value.replace(/\s/g, '') : $('mW').value }; $('mGo').disabled = true; $('mMsg').textContent = 'Verbindet …';
+      e.preventDefault(); if (P.value === 'outlook') return Outlook.login(); const b = { provider: P.value, user: $('mU').value.trim(), pass: P.value === 'gmail' || P.value === 'icloud' ? $('mW').value.replace(/\s/g, '') : $('mW').value }; $('mGo').disabled = true; $('mMsg').textContent = 'Verbindet …';
       try { const r = await call({ action: 'read', since: 0 }, b); local.set('mail', JSON.stringify({ ...b, canSend: r.canSend })); mails = r.mails; next = r.next; error = ''; $('mW').value = ''; $('mMsg').textContent = ''; toast('Dein Postfach ist verbunden.'); } catch (x) { $('mMsg').textContent = why(x); } $('mGo').disabled = false; paint(); draw();
     };
     $('mOff').onclick = () => ask('Postfach trennen?', 'Juno vergisst Adresse und App-Passwort auf diesem Gerät. Deine Mails bleiben im Postfach.', () => { for (const k of ['mail', 'mailRule']) try { localStorage.removeItem('juno.' + k); } catch {} mails = []; next = 0; error = ''; paint(); draw(); }, 'Trennen');
+    $('mRe').onclick = () => Outlook.login();
     $('mR5').onclick = () => order(5); $('mRoff').onclick = () => { setRule(null); paint(); draw(); };
     $('mailCon').onclick = () => { go('more'); setting('mail'); }; $('mailNew').onclick = () => { load(); list(); };
     $('msR').onclick = () => { const m = mails.find(x => x.uid === open); close($('ms')); start(`Beantworte diese E-Mail von ${m.from}: ${m.subject}\n\n${m.text.slice(0, 5500)}`); send_(); };
     $('msO').onclick = () => { const m = mails.find(x => x.uid === open), n = m.name || m.from; close($('ms')); if (!all('cust').some(c => c.title === n)) put({ id: newId(), k: 'cust', title: n.slice(0, 80), at: 0, info: m.from }); start(`Angebot für ${n}: `); $('q').focus(); };
-    paint(); tick(); setInterval(tick, 18e4); document.addEventListener('visibilitychange', tick);
+    Outlook.returned().then(ok => { if (ok) { go('more'); setting('mail'); } paint(); tick(); }); setInterval(tick, 18e4); document.addEventListener('visibilitychange', tick);
   });
   const send_ = () => window.send();
   return { box, list, load, send, order, get mails() { return mails; }, get error() { return error; } };
