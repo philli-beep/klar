@@ -265,6 +265,27 @@ main{flex:1;padding:12px 0 18px}
 #cfD{min-height:22px;margin-bottom:14px;color:var(--muted);overflow-wrap:anywhere}
 .confirm .pill{width:100%;height:52px;font-size:17px}
 .pill.danger{background:#d70015;color:#fff}
+.confirm .pill:disabled{opacity:.5}
+/* a request you get fills the screen like approving a payment; the strip keeps the status bar readable above it */
+.confirm.full{height:100%;max-height:100%;border-radius:0;background:var(--page);box-shadow:none}
+.confirm.full::before{content:"";position:fixed;inset:0 0 auto;z-index:1;height:env(safe-area-inset-top);background:var(--bar)}
+.confirm.full .sheetIn{min-height:100%;display:flex;flex-direction:column;align-items:center;padding-top:calc(env(safe-area-inset-top) + 12px)}
+.confirm.full .sheetIn::before{display:none}
+.confirm.full .ava{width:88px;height:88px;margin:40px 0 14px;background:var(--accent);color:var(--on);font-size:34px}
+.confirm.full h2{font-size:38px;letter-spacing:-.02em}
+.confirm.full #cfK{font-size:16px}
+.confirm.full .card{width:100%;margin:22px 0;background:var(--bg);text-align:left}
+#cfRows span{flex:none;color:var(--muted)}
+#cfRows b{font-weight:600;text-align:right;overflow-wrap:anywhere}
+#cfX{align-self:flex-end;width:auto;height:36px;font-size:15px;background:var(--bg)}
+.confirm.full #cfYes{margin-top:auto}
+.confirm.full #cfNo{background:var(--bg)}
+#cfOk{display:none;width:96px;height:96px;margin:76px 0 10px;fill:none;stroke:#34c759;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#cfOk *{stroke-dasharray:1;stroke-dashoffset:1}
+.confirm.ok #cfOk{display:block;animation:bump .45s .6s var(--spring)}
+.confirm.ok #cfOk circle{animation:draw .5s var(--ease) forwards}
+.confirm.ok #cfOk path{animation:draw .35s .35s var(--ease) forwards}
+.confirm.ok .ava,.confirm.ok .card,.confirm.ok .pill{display:none}
 .set small{font-size:14px;color:var(--muted)}
 .set input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px;text-align:right}
 .set input::placeholder{color:var(--muted)}
@@ -494,10 +515,13 @@ var th=L.getItem('klar.theme');if(/^(rose|blue|green|violet|sunset|dark|night)$/
 </dialog>
 <dialog class="sheet confirm" id="cf" aria-labelledby="cfT">
   <div class="sheetIn">
+    <button type="button" class="pill" id="cfX">Später</button>
     <div class="ava" id="cfAva" aria-hidden="true"></div>
-    <p id="cfK"></p>
+    <svg id="cfOk" viewBox="0 0 24 24" aria-hidden="true"><circle pathLength="1" cx="12" cy="12" r="10"/><path pathLength="1" d="M7.4 12.4l3.1 3.1 6.1-6.4"/></svg>
+    <p id="cfK" aria-live="polite"></p>
     <h2 id="cfT"></h2>
     <p id="cfD"></p>
+    <div class="card" id="cfRows"></div>
     <button type="button" class="pill primary" id="cfYes"></button>
     <button type="button" class="pill" id="cfNo"></button>
   </div>
@@ -1167,7 +1191,7 @@ $('tryNote').onclick = async () => { // the reminder of the evening before, sent
 };
 
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
-const BUILD = '4cfea89628';
+const BUILD = 'dda0255432';
 let checked = Date.now();
 async function update() {
   if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
@@ -1255,19 +1279,30 @@ function planInvite(i, otherId) { // the entry's id comes from the invite, so it
   const it = norm({ id: 'inv' + i.id.replace(/-/g, ''), title: `${i.title} mit ${friend(otherId)?.name || 'Freund'}`.slice(0, 80), date: i.date, time: i.time, min: i.min });
   if (it && !find(it.id) && !trash.has(it.id)) { items.push(it); save(); render(); }
 }
-const act2 = async (call, after) => { const { error } = await call; if (error) toast('Das hat nicht geklappt. Bist du online?', 'OK', () => {}); else after?.(); await loadSocial(); };
+const act2 = async (call, after) => { const { error } = await call; if (error) toast('Das hat nicht geklappt. Bist du online?', 'OK', () => {}); else after?.(); await loadSocial(); return !error; };
 const seen = new Set(); // requests already put in front of the person in this session
-function confirmSheet(o) { // one question with two big answers, like approving a payment
-  $('cfAva').textContent = o.ava || ''; $('cfAva').hidden = !o.ava;
-  $('cfK').textContent = o.kicker || ''; $('cfT').textContent = o.title; $('cfD').textContent = o.detail || '';
+function confirmSheet(o) { // one question with two big answers; with rows it fills the screen like approving a payment and shows that it went through
+  const cf = $('cf'), full = !!o.rows, wait = on => { for (const b of [$('cfYes'), $('cfNo'), $('cfX')]) b.disabled = on; };
+  cf.classList.toggle('full', full); cf.classList.remove('ok'); wait(false);
+  $('cfAva').textContent = o.ava || ''; $('cfAva').hidden = !o.ava; $('cfX').hidden = $('cfRows').hidden = !full;
+  $('cfK').textContent = o.kicker || ''; $('cfT').textContent = o.title; $('cfD').textContent = o.detail || ''; $('cfD').hidden = full;
+  $('cfRows').replaceChildren(...(o.rows || []).map(([k, v]) => { const r = el('div', 'set'); r.append(el('span', '', k), el('b', '', v)); return r; }));
   $('cfYes').textContent = o.yes; $('cfYes').classList.toggle('danger', !!o.danger); $('cfNo').textContent = o.no || 'Abbrechen';
-  $('cfYes').onclick = () => { closeSheet($('cf')); o.onYes(); };
-  $('cfNo').onclick = () => { closeSheet($('cf')); o.onNo?.(); };
-  if (!$('cf').open) $('cf').showModal();
+  $('cfYes').onclick = async () => {
+    if (!full) { closeSheet(cf); return o.onYes(); }
+    wait(true);
+    if (!await o.onYes()) return closeSheet(cf); // it did not go through; the reason shows once the screen is gone
+    cf.classList.add('ok'); $('cfK').textContent = o.done;
+    setTimeout(() => closeSheet(cf).then(drawFriends), reduce ? 900 : 1500); // then the next request, if one waits
+  };
+  $('cfNo').onclick = () => { closeSheet(cf); o.onNo?.(); };
+  $('cfX').onclick = () => closeSheet(cf); // not now: it stays in the inbox
+  if (!cf.open) cf.showModal();
 }
-const askFriend = f => confirmSheet({ ava: f.name[0], kicker: 'Freundschaftsanfrage', title: f.name, detail: f.email, yes: 'Annehmen', no: 'Ablehnen',
+const askFriend = f => confirmSheet({ ava: f.name[0], kicker: 'Freundschaftsanfrage', title: f.name, rows: [['E-Mail', f.email]], yes: 'Annehmen', no: 'Ablehnen', done: 'Ihr seid jetzt befreundet',
   onYes: () => act2(sb.rpc('answer_friend', { p_other: f.id, p_accept: true })), onNo: () => act2(sb.rpc('answer_friend', { p_other: f.id, p_accept: false })) });
-const askInvite = i => confirmSheet({ ava: friend(i.sender).name[0], kicker: `${friend(i.sender).name} will mit dir`, title: i.title, detail: when(i), yes: 'Annehmen', no: 'Ablehnen',
+const askInvite = i => confirmSheet({ ava: friend(i.sender).name[0], kicker: `${friend(i.sender).name} will mit dir`, title: i.title, yes: 'Annehmen', no: 'Ablehnen', done: 'Steht in deinem Plan',
+  rows: [['Von', friend(i.sender).name], ['Tag', fmt(i.date, { weekday: 'long', day: 'numeric', month: 'long' })], ['Uhrzeit', !i.time ? 'offen' : i.min ? `${i.time} bis ${hm((mins(i.time) + i.min) % 1440)}` : i.time]],
   onYes: () => act2(sb.rpc('answer_invite', { p_id: i.id, p_accept: true }), () => planInvite(i, i.sender)), onNo: () => act2(sb.rpc('answer_invite', { p_id: i.id, p_accept: false })) });
 function person(name, sub, tail) { // a row with a round initial, as in a contact list
   const b = el('button', 'set'), w = el('span', 'who');
