@@ -110,7 +110,7 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
     if (phone && navigator.canShare?.({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') throw { code: 'declined' }; } }
     const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 6e4);
   } };
-  window.claude = { use: async n => ({ sample, downloads })[n] ?? null };
+  window.claude = { use: async n => ({ sample, downloads, ...window.JUNO_CLOUD })[n] ?? null };
   addEventListener('DOMContentLoaded', () => {
     const s = document.getElementById('shareBtn'); s.onclick = async () => { try { await navigator.share({ title: 'Juno', url: location.href.split('#')[0] }); } catch (e) { if (e.name !== 'AbortError') copy(location.href.split('#')[0], s); } };
     if (phone) { const b = document.getElementById('mode'); b.onclick = null; b.disabled = true; }
