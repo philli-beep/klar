@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
   if (error || !data.user) return json({ error: "not_signed_in" }, 401);
   const mine = env ? null : await typed(), key = env || mine!.key, raw = await req.text();
   if (raw.length > 1_500_000) return json({ error: "too_long" }, 413);
-  let b: { action?: string; messages?: Record<string, unknown>[]; tools?: unknown[]; key?: string; audio?: string; type?: string };
+  let b: { action?: string; messages?: Record<string, unknown>[]; tools?: unknown[]; key?: string; audio?: string; type?: string; max?: number };
   try { b = JSON.parse(raw); } catch { return json({ error: "invalid" }, 400); }
   if (b?.action !== "hear" && raw.length > 200_000) return json({ error: "too_long" }, 413);
   // shortcut: whoever types a key first owns it and only they can replace it; give Juno a real admin role before strangers can sign up
@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
     // shortcut: the free plan is shared by everyone who uses Juno; move to the paid plan (same key, more allowance) when it runs out
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST", signal: AbortSignal.timeout(90_000), headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: Deno.env.get("JUNO_MODEL") || "openai/gpt-oss-120b", messages, tools: web ? [{ type: "browser_search" }] : tools, ...(web && { tool_choice: "required" }), reasoning_effort: "low", max_completion_tokens: 2500, temperature: 0.4 }),
+      body: JSON.stringify({ model: Deno.env.get("JUNO_MODEL") || "openai/gpt-oss-120b", messages, tools: web ? [{ type: "browser_search" }] : tools, ...(web && { tool_choice: "required" }), reasoning_effort: "low", max_completion_tokens: Math.min(2500, Math.max(200, Number(b.max) || 2500)), temperature: 0.4 }), // a small cap for plain talk, the free plan counts what is asked for
     });
     if (!r.ok) return json({ error: "upstream", wait: Math.ceil(Number(r.headers.get("retry-after")) || 0) }, r.status === 429 || r.status === 413 ? 429 : 502);
     const c = (await r.json()).choices?.[0];

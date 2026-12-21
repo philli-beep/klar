@@ -124,16 +124,20 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
     return brainOn();
   }
   window.JUNO_BRAIN = { use: async () => await ready && consent(), on: async () => await ready && brainOn() };
-  async function brain(input, o) { // an answer, or nothing when the model on the device has to do it
+  // Plain talk and questions go out small: no tools and short rules, about a tenth of a full request. The free plan of the online brain counts every word per minute.
+  const TASK = /tabell|excel|spalte|zeile|mail|angebot|kund|aufgab|datei|projekt|internet|google|such|recherch|aktuell|nachricht|rechn|webs(e|a)ite|termin|erinner|speicher|merk dir|notier|schreib|erstell|entw[iu]rf|mach (mir|mal|eine?n?|de[nr]|die|das)|bau|öffne|zeig|sortier|filter|summe|preis|rabatt|marge|umsatz|bericht|plan|liste|übersetz|zusammenfass|fass .* zusammen|code|programm|\d/i;
+  const talkRules = about => `Du bist Juno, eine eigene KI in einer App (technisch ein offenes KI-Modell, nicht ChatGPT oder Claude). ${about} Rede wie ein kluger, freundlicher Kollege, per Du, in der Sprache der Person. Man kann mit dir über alles reden: geh auf das ein, was sie erzählt, sag etwas Eigenes dazu, merk dir das Gespräch und stell höchstens eine Rückfrage. Fragt sie, wie es dir geht, antworte kurz und natürlich. Biete nicht von dir aus Hilfe an und frag nicht, wie du helfen kannst. Kein Lob für die Frage, keine leeren Floskeln. Wissensfragen beantwortest du direkt und richtig; was du nicht sicher weißt, sagst du offen. ${window.JUNO_VOICE ? 'Das ist ein gesprochenes Gespräch: ein bis drei kurze Sätze, ohne Listen und Formatierung.' : 'Kurze Frage, kurze Antwort; ein großes Thema bekommt den Platz, den es braucht.'} Braucht die Antwort Junos Werkzeuge (Tabellen, Dateien, E-Mails, Aufgaben, Kunden, Angebote oder aktuelle Infos aus dem Internet), antworte nur mit dem einen Wort WERKZEUG.`;
+  async function brain(input, o, lean) { // an answer, or nothing when the model on the device has to do it; lean: short rules for plain talk
     if (!await ready || !await consent()) return null;
-    const list = (o.tools || []).filter(t => o.about?.file || t.name !== 'bearbeite_tabelle' || all('file').some(f => f.type === 'table')), used = [], msgs = [{ role: 'system', content: input[0].content }]; let left = 7000; const past = [];
-    for (const m of input.slice(1).reverse()) { const t = m.content.slice(0, past.length ? 1500 : 12000); if (past.length && (left -= t.length) < 0) break; past.unshift({ role: m.role, content: t }); } msgs.push(...past);
+    const list = (o.tools || []).filter(t => o.about?.file || t.name !== 'bearbeite_tabelle' || all('file').some(f => f.type === 'table')), used = [], msgs = [{ role: 'system', content: lean || input[0].content }]; let left = lean ? 2500 : 7000; const past = [];
+    for (const m of input.slice(1).reverse()) { const t = m.content.slice(0, past.length ? (lean ? 600 : 1500) : 12000); if (past.length && (left -= t.length) < 0) break; past.unshift({ role: m.role, content: t }); } msgs.push(...past);
     try {
       for (let n = 0; n < 7; n++) {
         o.about?.status?.(n ? 'Arbeitet weiter' : 'Denkt nach'); let r;
-        const body = { messages: msgs, tools: n < 6 ? list.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) : undefined };
+        const body = { messages: msgs, max: lean ? 900 : undefined, tools: !lean && n < 6 ? list.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })) : undefined };
         try { r = await window.JUNO_AI(body, o.signal); } catch (e) { if (e.status !== 429 || !e.wait || e.wait > 25) throw e; o.about?.status?.('Wartet kurz'); await new Promise(f => setTimeout(f, e.wait * 1000 + 500)); if (o.signal?.aborted) throw { code: 'cancelled' }; r = await window.JUNO_AI(body, o.signal); }
         const m = r.message; if (!m) throw Error('empty');
+        if (lean && /^\W*WERKZEUG\W*$/i.test(m.content || '')) return brain(input, o); // it needs the tools after all
         if (!m.tool_calls?.length) { const text = tidy(String(m.content || '')) || String(m.content || '').trim(); if (!text) throw Error('empty'); o.onText({ text }); return { text, truncated: r.cut === true }; }
         msgs.push({ role: 'assistant', content: m.content || '', tool_calls: m.tool_calls });
         for (const c of m.tool_calls) { let out; try { const t = list.find(x => x.name === c.function.name); if (!t) throw Error('Dieses Werkzeug gibt es nicht.'); out = await t.execute(JSON.parse(c.function.arguments || '{}'), { signal: o.signal }); used.push(c.function.name); } catch (e) { out = { fehler: String(e?.message || e) }; } msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out ?? null).slice(0, 12000) }); }
@@ -156,7 +160,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
     const { file, cust, mem, status } = o.about || {}, past = input.slice(1), raw = past.at(-1).content, q = mend(raw, [...all('cust').map(c => c.title), ...(file?.type === 'table' ? [describe(table(JSON.parse(file.data)))] : [])]), day = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const first = (n => !n || n.includes('@') || n === 'Konto' ? '' : n.split(' ')[0])(document.getElementById('accName')?.textContent || '');
     const about = `Heutiges Datum, nur wenn es gebraucht wird: ${day}.${first ? ` Die Person heißt ${first}.` : ''}${mem ? ` Über die Person: ${mem.slice(-1500)}` : ''}${cust ? ` Es geht um den Kunden ${cust.title}. Notizen: ${cust.info.slice(0, 800) || 'keine'}` : ''}`, src = past.map(m => m.content).join(' ') + (cust?.info || '') + (mem || '') + (file?.data || '');
-    const tool = n => o.tools.find(t => t.name === n), who = cust?.title || all('cust').find(k => q.toLowerCase().includes(k.title.toLowerCase()))?.title || (/kund\w*\s+([A-ZÄÖÜ][\wäöüß&.-]+)/.exec(q) || [])[1];
+    const lean = !file && !cust && q.length < 400 && !TASK.test(q) ? talkRules(about) : null, tool = n => o.tools.find(t => t.name === n), who = cust?.title || all('cust').find(k => q.toLowerCase().includes(k.title.toLowerCase()))?.title || (/kund\w*\s+([A-ZÄÖÜ][\wäöüß&.-]+)/.exec(q) || [])[1];
     const kind = file && file.type !== 'svg' && !/^\s*(was|wie|warum|wieso|wer|wann|wo)\b/i.test(q) ? (file.type === 'table' ? intent(q) : file.type === 'html' ? 'web' : 'text') : intent(q), end = text => { o.onText({ text }); return { text, truncated: false }; };
     const x = sum(q), n = x && calc({ cols: ['A'], rows: [['=' + x]] })[0][0];
     if (typeof n === 'number') return end(`**${n.toLocaleString('de-DE', { maximumFractionDigits: 6 })}**`);
@@ -191,7 +195,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
     }
     if (file?.type === 'table') { // the attached table: understood by rules and carried out exactly, the model only helps out where it is good enough
       const t = table(JSON.parse(file.data)); let l = wsum ? null : understand(t, q); const change = /sortier|lösch|losch|entfern|raus|weg|setz|spalte|zeile|summe|prozent|%|rechne|ersetz|änder|filter|markier|diagramm|bearbeit|erhöh|senk|trag|füg/i.test(q);
-      if (!l?.length) { const b = await brain(input, o); if (b) return b; }
+      if (!l?.length) { const b = await brain(input, o, lean); if (b) return b; }
       if (!l && want === 'big' && change) { status?.('Überlegt, was zu tun ist'); l = readSteps(await run(askSteps(t, q), { max: 260, signal: o.signal })); }
       if (l?.length) {
         status?.('Bearbeitet die Tabelle'); await new Promise(f => setTimeout(f, 350)); const r = steps(t, l), out = [];
@@ -201,7 +205,7 @@ const SKY = c => c === 0 ? 'klar' : c <= 2 ? 'leicht bewölkt' : c === 3 ? 'bede
       }
       if (change) return end(`Das habe ich nicht sicher verstanden, deshalb habe ich nichts geändert. Sag es zum Beispiel so:\n- sortier nach ${t.cols.at(-1)}\n- lösch alle mit …\n- neue Spalte Gesamt mit ${t.cols.find(c => /menge|anzahl/i.test(c)) || t.cols[0]} mal ${t.cols.find(euro) || t.cols.at(-1)}\n- Summe unten`);
     }
-    if (file?.type !== 'table') { const b = await brain(input, o); if (b) return b; }
+    if (file?.type !== 'table') { const b = await brain(input, o, lean); if (b) return b; }
     if (wsum && (long || file?.type === 'text')) {
       status?.('Fasst zusammen'); const all = long ? q : file.data, out = await run([{ role: 'system', content: 'Du fasst Texte auf Deutsch zusammen. Zuerst ein Satz mit dem Wichtigsten, dann höchstens fünf kurze Stichpunkte. Nur was im Text steht, Zahlen und Namen genau übernehmen.' }, { role: 'user', content: all.slice(0, 7000) }], { max: 500, on: text => text.trim() && o.onText({ text }), signal: o.signal });
       if (!out.trim()) throw { code: 'empty_completion' }; return end(out.trim() + (all.length > 7000 ? '\n\n*Der Text ist lang, ich habe nur den Anfang gelesen.*' : ''));
