@@ -9,13 +9,15 @@ const command = q => { // steering the app by word
   if (m) return { go: { aufgaben: 'task', kunden: 'cust', projekte: 'files', dateien: 'files', einstellungen: 'more', chat: 'chat' }[m[1]] || 'mail' };
   if (/^(?:juno,? )?(?:mach|stell|schalt)\w*\s.*\b(dunkel|hell|dunkelmodus|dark ?mode)\b/.test(s) && s.length < 50) return { dark: !/hell/.test(s) };
   if (/^(?:juno,? )?(guten morgen|briefing|tages-?briefing|mein (?:tages)?briefing|gib mir (?:ein|mein|das) (?:tages)?briefing|was steht (?:heute )?an|was liegt (?:heute )?an)\b/.test(s) && s.length < 60) return { brief: true };
-  if (s.length < 70 && (/\bstimme\b/.test(s) && /mach|sprich|rede|nimm|wechsel|änder|ander|männl|weibl|mann|frau/.test(s) && !/text|mail|schreib/.test(s) || /\b(sprich|rede|red)\b.*\b(mann|frau|männlich|weiblich)\b/.test(s))) return { voice: /männ|mann/.test(s) ? 'm' : /weib|frau/.test(s) ? 'w' : 'x' };
+  if (s.length < 70 && !/text|mail|schreib/.test(s) && (/stimme\b/.test(s) && /mach|sprich|rede|nimm|wechsel|änder|ander|männl|weibl|mann|frau|robot|mechan|jarvis|computer/.test(s) || /\b(sprich|rede|red)\b.*\b(mann|frau|männlich|weiblich|roboter|mechanisch|jarvis)\b/.test(s))) return { voice: /mechan|robot|jarvis|computer|maschin/.test(s) ? 'r' : /männ|mann/.test(s) ? 'm' : /weib|frau/.test(s) ? 'w' : 'x' };
   return null;
 };
-function pickVoice(all, man) { // the best German voice of that kind; where the device has none, a lower or higher pitch comes closest
+function pickVoice(all, kind) { // the best German voice of that kind ('w', 'm', or 'r' for mechanical); where the device has none, the pitch comes closest
   const de = all.filter(v => /^de([-_]|$)/i.test(v.lang)), M = /martin|markus|viktor|yannick|conrad|killian|stefan|florian|jonas|bernd|christoph|kasper|klaus|ralf|reed|rocko|eddy|\bmale|männlich/i, W = /anna|petra|helena|katja|hedda|amala|elke|gisela|klarissa|louisa|maja|tanja|seraphina|vicki|marlene|sandy|shelley|flo\b|female|weiblich|google deutsch/i;
-  const fit = de.filter(v => man ? M.test(v.name) && !/female/i.test(v.name) : W.test(v.name)), good = l => l.find(v => /premium|enhanced|neural|natural/i.test(v.name + v.voiceURI)) || l.find(v => !/eloquence|reed|rocko|eddy|sandy|shelley|flo\b/i.test(v.name + v.voiceURI)) || l[0];
-  const v = good(fit); return { voice: v || good(de) || null, pitch: v ? 1 : man ? .7 : 1.1 };
+  const id = v => v.name + ' ' + v.voiceURI, TIN = /eloquence|reed|rocko|eddy|sandy|shelley|flo\b|grandpa|grandma/i, good = l => l.find(v => /premium|enhanced|neural|natural/i.test(id(v))) || l.find(v => !TIN.test(id(v))) || l[0]; // the phone's old synthesiser voices sound like a machine
+  if (kind === 'r') { const tin = ['rocko', 'reed', 'eddy'].map(n => de.find(v => id(v).toLowerCase().includes(n))).find(Boolean) || de.find(v => TIN.test(id(v))); return { voice: tin || good(de.filter(v => M.test(v.name))) || good(de) || null, pitch: tin ? .8 : .5, rate: .92 }; }
+  const man = kind === 'm', v = good(de.filter(v => man ? M.test(v.name) && !/female/i.test(v.name) : W.test(v.name)));
+  return { voice: v || good(de) || null, pitch: v ? 1 : man ? .7 : 1.1, rate: 1.05 };
 }
 // </logic7>
 const Voice = (() => {
@@ -43,10 +45,10 @@ const Voice = (() => {
   const bits = t => (t.match(/[^.!?]+[.!?]*\s*/g) || [t]).reduce((l, x) => { if (l.length && (l.at(-1) + x).length < 160) l[l.length - 1] += x; else l.push(x); return l; }, []).map(x => x.trim()).filter(Boolean); // short pieces: long ones stop half way in some browsers
   function speak(t) {
     if (!t) return set('idle'); const l = bits(t); if (!syn) { $('vT').textContent = t; return set('idle'); }
-    if (syn.speaking || syn.pending) syn.cancel(); syn.resume?.(); set('speak'); const p = pickVoice(syn.getVoices(), local.get('voice') === 'm'), my = keep = {}; let n = 0, began = false;
+    if (syn.speaking || syn.pending) syn.cancel(); syn.resume?.(); set('speak'); const p = pickVoice(syn.getVoices(), kind()), my = keep = {}; let n = 0, began = false;
     const next = () => {
       if (!on || keep !== my) return; if (n >= l.length) { $('vT').textContent = ''; return document.querySelector('dialog:modal:not(#voice)') || mute || !SR || !$('vF').hidden ? set('idle') : setTimeout(() => on && keep === my && mode === 'speak' && listen(), 350); } // a moment of quiet, so Juno does not hear itself
-      const u = new SpeechSynthesisUtterance(l[n]); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = 1.05; my.u = u;
+      const u = new SpeechSynthesisUtterance(l[n]); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = p.rate; my.u = u;
       u.onstart = () => { began = true; $('vT').textContent = l[n]; }; u.onboundary = () => level = 1; u.onend = () => { n++; next(); }; u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') { n++; next(); } }; syn.speak(u);
     };
     setTimeout(next, mode === 'listen' ? 250 : 120);
@@ -73,8 +75,8 @@ const Voice = (() => {
     g.globalAlpha = 1;
   }
   function setMute(m) { mute = m; $('vM').setAttribute('aria-pressed', m); $('vM').setAttribute('aria-label', m ? 'Mikrofon einschalten' : 'Mikrofon stumm schalten'); if (m) { if (mode === 'listen') { stopRec(); $('vT').textContent = ''; set('idle'); } } else if (mode === 'idle') listen(); if (mode === 'idle') set('idle'); }
-  const sample1 = () => { if (!syn) return toast('Dieses Gerät kann nicht vorlesen.'); const p = pickVoice(syn.getVoices(), local.get('voice') === 'm'), u = keep = new SpeechSynthesisUtterance('Hallo, ich bin Juno. So klinge ich.'); syn.cancel(); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = 1.05; syn.speak(u); };
-  const setVoice = v => { local.set('voice', v); $('voF').setAttribute('aria-pressed', v !== 'm'); $('voM').setAttribute('aria-pressed', v === 'm'); };
+  const sample1 = () => { if (!syn) return toast('Dieses Gerät kann nicht vorlesen.'); const p = pickVoice(syn.getVoices(), kind()), u = keep = new SpeechSynthesisUtterance('Hallo, ich bin Juno. So klinge ich.'); syn.cancel(); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = p.rate; syn.speak(u); };
+  const KINDS = [['voF', 'w'], ['voM', 'm'], ['voR', 'r']], kind = () => ({ m: 'm', r: 'r' })[local.get('voice')] || 'w', setVoice = v => { local.set('voice', v); for (const [id, k] of KINDS) $(id).setAttribute('aria-pressed', v === k); };
   function start() {
     if (on) return; on = true; mute = false; $('vM').setAttribute('aria-pressed', 'false'); for (const p of B) { p.ox = (Math.random() - .5) * 700; p.oy = (Math.random() - .5) * 900; p.vx = p.vy = 0; } // the pixels fly in
     $('q').blur(); syn?.cancel(); if (syn) { const u = new SpeechSynthesisUtterance('.'); u.volume = 0; u.lang = 'de-DE'; syn.speak(u); syn.resume?.(); } // iPhones only speak later if a tap started it once
@@ -83,14 +85,14 @@ const Voice = (() => {
   }
   function stop() { if (!on) return; on = false; run++; stopRec(); keep = null; syn?.cancel(); cancelAnimationFrame(raf); root.classList.remove('vOn'); look(); draw(); }
   addEventListener('DOMContentLoaded', () => {
-    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); setVoice(local.get('voice') === 'm' ? 'm' : 'w'); $('voF').onclick = () => { setVoice('w'); sample1(); }; $('voM').onclick = () => { setVoice('m'); sample1(); };
+    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); setVoice(kind()); for (const [id, k] of KINDS) $(id).onclick = () => { setVoice(k); sample1(); };
     const at = e => { const b = $('vC').getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }, O = $('vOrb'); O.onpointerdown = e => { px = at(e); moved = 0; O.setPointerCapture(e.pointerId); }; O.onpointermove = e => { if (!px) return; const n = at(e), dx = n.x - px.x, dy = n.y - px.y; moved += Math.hypot(dx, dy); sy = dx * .006; sx = -dy * .004; px = n; }; O.onpointerup = O.onpointercancel = () => { px = null; }; d().onclose = stop; $('vF').onsubmit = e => { e.preventDefault(); const q = $('vI').value.trim(); if (!q) return; $('vI').value = ''; $('vI').blur(); act(q); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && on) close(d()); }); syn?.getVoices();
   });
   async function chat1(q) {
     const c = command(q); if (!c) return null;
     if (c.go) { setTimeout(() => { if (on) close(d()); go(c.go); }, 700); return 'Mache ich.'; }
-    if (c.voice) { setVoice(c.voice === 'x' ? local.get('voice') === 'm' ? 'w' : 'm' : c.voice); if (!on) sample1(); return local.get('voice') === 'm' ? 'Okay, ich spreche jetzt als Mann.' : 'Okay, ich spreche jetzt als Frau.'; }
+    if (c.voice) { setVoice(c.voice === 'x' ? { w: 'm', m: 'r', r: 'w' }[kind()] : c.voice); if (!on) sample1(); return `Okay, ich spreche jetzt ${{ w: 'als Frau', m: 'als Mann', r: 'mechanisch' }[kind()]}.`; }
     if ('dark' in c) { $(c.dark ? 'lookD' : 'lookL').click(); return c.dark ? 'Juno ist jetzt dunkel.' : 'Juno ist jetzt hell.'; }
     const h = new Date().getHours(), out = [`**${h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'}!** Heute ist ${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}.`, Sales.today()];
     if (JunoMail.box()) { await JunoMail.load(); const l = JunoMail.mails.filter(m => !m.auto && !m.seen); out.push(JunoMail.error || (l.length ? `**${l.length} ungelesene ${l.length === 1 ? 'Mail' : 'Mails'}**\n\n${l.slice(0, 5).map(m => `- ${(m.name || m.from).replace(/[*_\[\]`<>#|]/g, '')}: ${m.subject.replace(/[*_\[\]`<>#|]/g, '')}`).join('\n')}` : 'Keine ungelesenen Mails.')); }

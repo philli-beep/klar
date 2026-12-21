@@ -11,7 +11,7 @@ assert.equal(page('<!DOCTYPE html><html><script>let a ='), '');
 
 // what skills.js does, with the app's own table code around it
 const app = readFileSync(new URL('index.html', import.meta.url), 'utf8'), sheet = readFileSync(new URL('sheet.js', import.meta.url), 'utf8'), sk = readFileSync(new URL('skills.js', import.meta.url), 'utf8');
-const K = new Function(app.slice(app.indexOf('const colName ='), app.indexOf('function norm(o)')) + sheet.slice(sheet.indexOf('// <logic3>'), sheet.indexOf('// </logic3>')) + sk + '; return { fonts, offer, mergeTables, overview, lesson, wants, readMail, tableText, calc, table };')();
+const K = new Function(app.slice(app.indexOf('const colName ='), app.indexOf('function norm(o)')) + sheet.slice(sheet.indexOf('// <logic3>'), sheet.indexOf('// </logic3>')) + sk + '; return { fonts, offer, mergeTables, overview, lesson, wants, readMail, tableText, calc, table, smalltalk };')();
 const f = q => K.fonts(q);
 assert.equal(f('Schreib mir Auto auf einer anderen Schrift').word, 'Auto'); assert.ok(f('Schreib mir Auto auf einer anderen Schrift').list.length > 8);
 assert.deepEqual(f('schreib „Müller“ in Schreibschrift').list, [['Schreibschrift', '𝓜𝓾̈𝓵𝓵𝓮𝓻']]);
@@ -56,5 +56,12 @@ assert.equal(findIn('such mir alle Mails von Müller'), 'Müller'); assert.equal
 assert.equal(holiday('Traust du dir zu, wenn ich im Urlaub bin, meine Mails zu checken?').ask, true); assert.match(holiday('Ich bin bis 5.1. im Urlaub').until, /-01-05$/); assert.equal(holiday('Schreib eine Mail, dass ich im Urlaub bin'), null); assert.equal(holiday('Wohin im Urlaub?'), null); assert.match(holiday('ich bin bis Freitag im Urlaub, check meine Mails').until, /^\d{4}/);
 assert.deepEqual(due([ml(1, 'x@y.de', 'Hallo')], { left: 5, from: 0, all: true }, 'a@b.de').length, 1);
 assert.equal(command('sprich als Mann').voice, 'm'); assert.equal(command('Mach eine weibliche Stimme').voice, 'w'); assert.equal(command('nimm eine andere Stimme').voice, 'x'); assert.equal(command('Schreib einen Text über meine Stimme und den Mann'), null);
-const vo = [{ name: 'Alex', lang: 'en-US' }, { name: 'Anna', lang: 'de-DE' }, { name: 'Martin', lang: 'de-DE' }]; assert.equal(pickVoice(vo, true).voice.name, 'Martin'); assert.equal(pickVoice(vo, false).voice.name, 'Anna'); assert.equal(pickVoice(vo.slice(0, 2), true).pitch, .7); assert.equal(pickVoice([], true).voice, null);
+const vo = [{ name: 'Alex', lang: 'en-US' }, { name: 'Anna', lang: 'de-DE' }, { name: 'Martin', lang: 'de-DE' }, { name: 'Rocko (Deutsch)', lang: 'de-DE', voiceURI: 'com.apple.eloquence.de-DE.Rocko' }]; assert.equal(pickVoice(vo, 'm').voice.name, 'Martin'); assert.equal(pickVoice(vo, 'w').voice.name, 'Anna'); assert.equal(pickVoice(vo.slice(0, 2), 'm').pitch, .7); assert.equal(pickVoice([], 'm').voice, null);
+assert.deepEqual([pickVoice(vo, 'r').voice.name, pickVoice(vo, 'r').pitch], ['Rocko (Deutsch)', .8]); assert.deepEqual([pickVoice(vo.slice(0, 3), 'r').voice.name, pickVoice(vo.slice(0, 3), 'r').pitch, pickVoice(vo.slice(0, 3), 'r').rate], ['Martin', .5, .92]);
+assert.equal(command('sprich mechanisch').voice, 'r'); assert.equal(command('mach eine Roboterstimme').voice, 'r'); assert.equal(command('rede wie Jarvis').voice, 'r'); assert.equal(command('schreib einen Text über Roboter und ihre Stimme'), null);
+// small talk
+const st = (q, n) => K.smalltalk(q, n, l => l[0]);
+assert.equal(st('Hallo!', 'Phil'), 'Hey, Phil! Schön, von dir zu hören. Was steht an?'); assert.match(st('hey juno'), /^Hey! /); assert.match(st('Wie gehts dir?'), /Und dir/); assert.match(st('danke dir'), /gern/i); assert.match(st('Wer bist du?'), /Juno/); assert.match(st('du bist dumm'), /Tut mir leid/); assert.match(st('erzähl mir einen Witz'), /\?/);
+for (const q of ['Hallo, mach mir eine Tabelle für Kunden', 'Danke, und jetzt sortier nach Datum', 'Wie geht Excel?', 'Schreib einen Witz in die Mail an Max', 'Was kannst du mir über Berlin sagen', 'gut']) assert.equal(st(q) === null || q === 'gut', true, q);
+assert.equal(st('Wie geht das mit der Marge'), null); assert.equal(st('super Angebot für Müller: 3 Fenster je 5 €'), null);
 console.log('ok');

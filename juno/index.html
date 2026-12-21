@@ -517,7 +517,7 @@ body{background:var(--page)}
 #setList .card{margin-bottom:14px;border-radius:24px}#setList .card+.card{margin-top:0}
 #setList .set{min-height:54px;font-size:17px}#setList .set+.set{border:0;box-shadow:inset 0 1px 0 var(--line)}
 .sIc{flex:none;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#v-more [data-page]{animation:swap .3s var(--ease)}#v-more [data-page] .hint{margin-bottom:10px}
+#v-more [data-page]{animation:swap .3s var(--ease)}#v-more [data-page] .hint{margin-bottom:10px}.seg+.hint{margin-top:12px}
 .dark #setList .danger{color:#ff6961}
 .dock::before{width:calc((100% - 10px)/5)}.dock button{font-size:11.500px}
 .newM b::after{content:"";display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:#0a84ff}
@@ -659,7 +659,7 @@ body{background:var(--page)}
     <label class="hint" for="mRt">Text der Bestätigung</label><textarea class="field area" id="mRt" maxlength="2000"></textarea></div>
   </div>
   <div data-page="brain" hidden><p class="hint" id="brainNo">Sobald der Schlüssel für das Online-Gehirn eingetragen ist, kannst du es hier einschalten.</p><div id="brainBox" hidden>
-  <div class="card"><button type="button" class="set brain" role="switch" id="brainSw" aria-checked="false"><span class="who">Viel schlauer antworten<small>Deine Nachrichten und die Datei, um die es geht, werden dafür an den KI-Dienst Groq (USA) geschickt.</small></span><i class="sw"></i></button></div></div>
+  <div class="card"><button type="button" class="set brain" role="switch" id="brainSw" aria-checked="false"><span class="who">Viel schlauer antworten<small>Deine Nachrichten, die Datei, um die es geht, dein Gedächtnis und die Namen und Notizen deiner Kunden werden dafür an den KI-Dienst Groq (USA) geschickt.</small></span><i class="sw"></i></button></div></div>
   </div>
   <div data-page="mem" hidden>
   <p class="hint">Das nutzt Juno in jedem Chat. Mit „Merk dir …“ kommt etwas dazu.</p>
@@ -669,8 +669,8 @@ body{background:var(--page)}
   <div class="seg"><button type="button" id="lookL">Hell</button><button type="button" id="lookD">Dunkel</button></div>
   </div>
   <div data-page="voice" hidden>
-  <div class="seg"><button type="button" id="voF">Frau</button><button type="button" id="voM">Mann</button></div>
-  <p class="hint">Beim Antippen hörst du eine Probe. Du kannst auch sagen: „Sprich als Mann“. Welche Stimmen es gibt, hängt von deinem Gerät ab.</p>
+  <div class="seg"><button type="button" id="voF">Frau</button><button type="button" id="voM">Mann</button><button type="button" id="voR">Mechanisch</button></div>
+  <p class="hint">Beim Antippen hörst du eine Probe. Du kannst auch sagen: „Sprich als Mann“ oder „Sprich mechanisch“. Welche Stimmen es gibt, hängt von deinem Gerät ab.</p>
   </div>
   <div data-page="lock" hidden><div id="lockBox" hidden>
   <div class="card"><button type="button" class="set" role="switch" id="lockSw" aria-checked="false"><span class="who">Nur mit Face ID öffnen<small>Oder mit dem Schutz deines Geräts</small></span><i class="sw"></i></button></div></div>
@@ -780,12 +780,12 @@ body{background:var(--page)}
 <script>window.JUNO_OWN = true;</script>
 <script src="sheet.js?v=6"></script>
 <script src="words.js?v=1"></script>
-<script src="skills.js?v=3"></script>
+<script src="skills.js?v=4"></script>
 <script src="sales.js?v=1"></script>
-<script src="voice.js?v=3"></script>
+<script src="voice.js?v=4"></script>
 <script src="outlook.js?v=2"></script>
 <script src="mail.js?v=6"></script>
-<script src="local.js?v=15"></script>
+<script src="local.js?v=16"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -1066,7 +1066,7 @@ function writer(box) {
 let pin = false; // right after sending, the new question is kept in place while the keyboard closes
 const bottom = () => $('sc').scrollTo({ top: $('sc').scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
 let setPg = '';
-const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => local.get('voice') === 'm' ? 'Mann' : 'Frau', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
+const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => ({ m: 'Mann', r: 'Mechanisch' })[local.get('voice')] || 'Frau', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
 function setting(p) { // the list of settings, or one of its pages
   setPg = p; $('setList').hidden = !!p; for (const x of document.querySelectorAll('[data-page]')) x.hidden = x.dataset.page !== p;
   for (const k in state) $('st-' + k).textContent = state[k](); document.querySelector('[data-set="lock"]').hidden = $('lockBox').hidden;
@@ -1100,6 +1100,7 @@ function rules(c, canSave) {
 Heute ist ${now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.
 So arbeitest du:${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung. Frag zurück, wenn es passt.' : ''}
 - Die Person schreibt oft mit Tippfehlern und Bruchstücken. Überleg zuerst, was sie wirklich will, und liefere das fertige Ergebnis, nicht nur Tipps dazu. Bei mehreren Wünschen erledigst du alle.
+- Ton: warm, locker und sympathisch, wie ein guter Freund, der sich auskennt. Per Du, mit echtem Interesse, auch mal mit einem Lächeln, nie steif oder belehrend. Freu dich mit, wenn etwas klappt, und bleib dabei ehrlich.
 - Antworte in ihrer Sprache, einfach und klar, das Ergebnis zuerst, ohne Einleitung und Floskeln. Kurze Frage, kurze Antwort; ein großes Thema bekommt so viel Platz, wie es braucht. Listen und Überschriften nur, wenn sie beim Lesen helfen. Markdown ist erlaubt.
 - Denk mit wie ein Fachmann: nenn das Wichtige, das sie übersehen hat, gib bei Entscheidungen eine klare Empfehlung mit Grund und widersprich freundlich, wenn etwas nicht stimmt.
 - Prüf Rechnungen, Daten und Logik, bevor du antwortest. Bei Code: vollständig und lauffähig.
