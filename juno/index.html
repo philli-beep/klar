@@ -440,6 +440,7 @@ body{background:var(--page)}
 .app>.top{padding-top:calc(8px + env(safe-area-inset-top))}.scroll{padding-top:calc(68px + env(safe-area-inset-top))}
 .app{--dock:calc(84px + max(0px,env(safe-area-inset-bottom) - 12px))}.app>.dock{bottom:max(12px,env(safe-area-inset-bottom))}
 .side,.fTop{padding-top:calc(10px + env(safe-area-inset-top))}
+#mode:disabled{opacity:1;color:var(--ink);transform:none}#mode:disabled :is(#modeT,i){display:none}
 </style>
 </head>
 <body>
@@ -529,7 +530,7 @@ body{background:var(--page)}
 
 <dialog class="sheet" id="modes" aria-label="Wie gründlich"><div class="sheetIn"><div class="card">
   <button type="button" class="set" data-m="0"><span class="who"><b>Schlau</b><small>Größeres Modell, 1,1 GB</small></span><i class="tk" aria-hidden="true">✓</i></button>
-  <button type="button" class="set" data-m="1"><span class="who"><b>Schnell</b><small>Kleineres Modell, 760 MB</small></span><i class="tk" aria-hidden="true">✓</i></button>
+  <button type="button" class="set" data-m="1"><span class="who"><b>Schnell</b><small>Kleineres Modell, 665 MB</small></span><i class="tk" aria-hidden="true">✓</i></button>
 </div></div></dialog>
 
 <dialog class="sheet" id="cust" aria-label="Kunde"><div class="sheetIn">
@@ -559,7 +560,7 @@ body{background:var(--page)}
   <button type="button" class="pill danger" id="cfYes">Löschen</button><button type="button" class="pill" id="cfNo">Abbrechen</button>
 </div></dialog>
 <script>window.JUNO_OWN = true;</script>
-<script src="local.js"></script>
+<script src="local.js?v=2"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -921,7 +922,7 @@ function tools(c, made, ans, sample, status) {
       execute: i => { const k = get(custId(i.name), 'cust'); if (!k) throw Error('name fehlt'); const n = String(i.info ?? '').trim(); if (n && !k.info.includes(n)) { k.info = (k.info + '\n' + n).trim().slice(0, 4000); put(k); } return { gespeichert: true }; } },
   ];
 }
-const ERR = { setup: 'Lade zuerst Junos KI, dann geht es los.', empty_completion: 'Da kam keine Antwort. Schreib es etwas anders.', rate_limited: 'Gerade zu viele Anfragen, oder dein Claude-Limit ist erreicht. Versuch es später nochmal.', session_expired: 'Bitte melde dich neu bei Claude an.', refused: 'Darauf kann Juno nicht antworten. Schreib es anders.', prompt_too_large: 'Das ist zu viel auf einmal. Starte einen neuen Chat.', image_rejected: 'Mit dem Foto klappt es nicht. Nimm ein anderes.',
+const ERR = { silent: 'Die KI hat nicht geantwortet. Schließ andere Apps und schick es nochmal.', setup: 'Lade zuerst Junos KI, dann geht es los.', empty_completion: 'Da kam keine Antwort. Schreib es etwas anders.', rate_limited: 'Gerade zu viele Anfragen, oder dein Claude-Limit ist erreicht. Versuch es später nochmal.', session_expired: 'Bitte melde dich neu bei Claude an.', refused: 'Darauf kann Juno nicht antworten. Schreib es anders.', prompt_too_large: 'Das ist zu viel auf einmal. Starte einen neuen Chat.', image_rejected: 'Mit dem Foto klappt es nicht. Nimm ein anderes.',
   upstream_error: 'Die Verbindung war kurz weg. Schick es nochmal.', not_granted: 'Du hast die KI nicht erlaubt. Lade Juno neu und tippe auf Erlauben.', sampling_disabled: 'Die KI ist für dein Konto nicht freigegeben.' };
 function busy(on) { $('send').setAttribute('aria-label', on ? 'Stopp' : 'Senden'); $('sendI').setAttribute('d', on ? 'M5 5h6v6H5z' : 'M8 13V3M3.500 7.500L8 3l4.500 4.500'); }
 const links = l => (Array.isArray(l) ? l : []).filter(s => /^https?:\/\//.test(s?.url)).slice(0, 10).map(s => ({ url: s.url, title: String(s.title || '') }));

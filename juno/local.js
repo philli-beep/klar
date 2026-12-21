@@ -31,25 +31,29 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
 }
 // </logic2>
 (() => {
-  const MB = { big: 1090, small: 760 }, ls = { get: k => { try { return localStorage.getItem('juno.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('juno.' + k) : localStorage.setItem('juno.' + k, v); } catch {} } };
+  const MB = { big: 1090, small: 665 }, ls = { get: k => { try { return localStorage.getItem('juno.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('juno.' + k) : localStorage.setItem('juno.' + k, v); } catch {} } };
   const phone = matchMedia('(pointer:coarse)').matches;
   if (ls.get('fast') === null) ls.set('fast', phone ? '1' : '0');
-  const crashed = ls.get('loading') === 'big'; if (crashed) ls.set('fast', '1'); ls.set('loading', null); // the large model was too much for this phone
+  if (phone) ls.set('fast', '1'); // the large model does not fit into a phone
+  // the mark is only left behind when the device threw the app out while the model was starting
+  const crashed = ls.get('loading'); ls.set('loading', null); if (crashed === 'big') ls.set('fast', '1');
+  addEventListener('pagehide', () => ls.set('loading', null));
   let w = null, size = '', jobs = new Map(), seq = 0;
   function setup(want) { // asks once per model, then shows how far the download is
     return new Promise((ok, no) => {
-      const d = document.getElementById('dl'), T = document.getElementById('dlT'), P = document.getElementById('dlP'), go = document.getElementById('dlGo'), x = document.getElementById('dlX'), bar = document.getElementById('dlB'), had = ls.get('has.' + want) === '1';
-      let over = false; const end = (f, v) => { if (over) return; over = true; if (d.open) d.close(); f(v); };
+      const d = document.getElementById('dl'), T = document.getElementById('dlT'), P = document.getElementById('dlP'), go = document.getElementById('dlGo'), x = document.getElementById('dlX'), bar = document.getElementById('dlB'), had = ls.get('has2.' + want) === '1';
+      let over = false, lock = null; const end = (f, v) => { if (over) return; over = true; lock?.release(); if (d.open) d.close(); f(v); };
       const quit = () => { w?.terminate(); w = null; size = ''; ls.set('loading', null); end(no, { code: 'setup' }); };
       const old = () => { T.textContent = 'Geht auf diesem Gerät nicht'; P.textContent = 'Juno rechnet direkt auf dem Gerät und braucht dafür den Grafikchip. Am iPhone geht das ab iOS 26, am Computer mit einem aktuellen Chrome, Edge oder Safari.'; go.hidden = bar.hidden = true; };
       const start = () => {
         go.hidden = true; bar.hidden = false; bar.value = 0; T.textContent = had ? 'Juno wacht auf' : 'Junos KI wird geladen'; P.textContent = had ? 'Einen Moment.' : 'Lass die App offen.';
-        w?.terminate(); jobs.forEach(j => j.no({ code: 'cancelled' })); jobs.clear(); w = new Worker('worker.js', { type: 'module' }); size = want; ls.set('loading', want); navigator.storage?.persist?.().catch(() => {});
+        w?.terminate(); jobs.forEach(j => j.no({ code: 'cancelled' })); jobs.clear(); w = new Worker('worker.js?v=2', { type: 'module' }); size = want; navigator.wakeLock?.request('screen').then(l => { if (over) l.release(); else lock = l; }).catch(() => {}); navigator.storage?.persist?.().catch(() => {});
         w.onerror = e => fail(e.message || '');
-        const fail = m => { const open = [...jobs.values()]; jobs.clear(); open.forEach(j => j.no({ code: 'upstream_error', message: m })); w?.terminate(); w = null; size = ''; ls.set('loading', null); console.warn(m); if (/no-gpu/.test(m)) return old(); T.textContent = 'Das hat nicht geklappt'; P.textContent = /memory|alloc|buffer/i.test(m) ? 'Dein Gerät hat dafür zu wenig Speicher. Stell oben auf „Schnell“ oder schließ andere Apps.' : 'Prüf dein Internet und versuch es nochmal.'; bar.hidden = true; go.hidden = false; go.textContent = 'Nochmal'; };
+        const fail = m => { const open = [...jobs.values()]; jobs.clear(); open.forEach(j => j.no({ code: 'upstream_error', message: m })); w?.terminate(); w = null; size = ''; ls.set('loading', null); console.warn(m); if (/no-gpu/.test(m)) return old(); T.textContent = 'Das hat nicht geklappt'; P.textContent = /quota/i.test(m) ? `Auf deinem Gerät ist zu wenig Platz. Mach etwa ${MB[want]} MB frei und tipp auf Nochmal.` : /memory|alloc|buffer/i.test(m) ? 'Dein Gerät hat dafür zu wenig Speicher. Stell oben auf „Schnell“ oder schließ andere Apps.' : 'Prüf dein Internet und versuch es nochmal.'; bar.hidden = true; go.hidden = false; go.textContent = 'Nochmal'; };
         w.onmessage = ({ data: m }) => {
-          if (m.type === 'progress') { const v = Math.min(99, m.loaded / 1e4 / MB[want]); bar.value = v; if (!had) P.textContent = v < 99 ? `${Math.round(v)} % von ${MB[want]} MB. Lass die App offen.` : 'Gleich fertig.'; }
-          else if (m.type === 'ready') { ls.set('has.' + want, '1'); end(ok); }
+          if (m.type === 'progress') { const v = Math.min(99, m.part * 100); bar.value = v; P.textContent = `${Math.floor(v)} % von ${MB[want]} MB. Lass die App offen. Bricht es ab, geht es beim nächsten Mal hier weiter.`; }
+          else if (m.type === 'stored') { ls.set('has2.' + want, '1'); ls.set('loading', want); bar.value = 100; T.textContent = 'Juno wacht auf'; P.textContent = 'Die KI ist gespeichert. Das Starten dauert einen Moment.'; }
+          else if (m.type === 'ready') end(ok);
           else if (m.type === 'error' && m.load) fail(m.message);
           else { const j = jobs.get(m.id); if (!j) return; if (m.type === 'text') j.on?.(m.text); else { jobs.delete(m.id); ls.set('loading', null); m.type === 'done' ? j.ok(m.text) : j.no({ code: 'upstream_error', message: m.message }); } }
         };
@@ -63,8 +67,10 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
   }
   const run = (messages, { max = 700, warm = 0, on, signal }) => new Promise((ok, no) => {
     const id = ++seq; if (signal?.aborted) return no({ code: 'cancelled' }); let last = '';
-    signal?.addEventListener('abort', () => { w?.postMessage({ type: 'stop' }); if (jobs.delete(id)) no({ code: 'cancelled', text: last }); }, { once: true });
-    jobs.set(id, { ok, no, on: t => { last = t; on?.(t); } }); w.postMessage({ type: 'run', id, messages, max, warm });
+    signal?.addEventListener('abort', () => { w?.postMessage({ type: 'stop' }); clearTimeout(dog); if (jobs.delete(id)) no({ code: 'cancelled', text: last }); }, { once: true });
+    // a graphics chip that ran out of memory simply stops answering
+    let dog; const watch = () => { clearTimeout(dog); dog = setTimeout(() => { if (!jobs.delete(id)) return; w?.terminate(); w = null; size = ''; no({ code: 'silent', text: last }); }, 12e4); }; watch();
+    jobs.set(id, { ok: v => { clearTimeout(dog); ok(v); }, no: e => { clearTimeout(dog); no(e); }, on: t => { watch(); last = t; on?.(t); } }); w.postMessage({ type: 'run', id, messages, max, warm });
   });
   const EX = [{ role: 'user', content: 'Putzplan für zwei Tage mit Uhrzeit und Status' }, { role: 'assistant', content: '| Tag | Uhrzeit | Aufgabe | Wer | Status |\n|---|---|---|---|---|\n| Montag | 09:00 | Küche putzen | | offen |\n| Dienstag | 10:00 | Bad putzen | | offen |' },
     { role: 'user', content: 'Tabelle für Einkauf mit Preisen' }, { role: 'assistant', content: '| Artikel | Menge | Preis € | Summe € |\n|---|---|---|---|\n| Mehl | 2 | | |\n| Milch | 3 | | |' }];
@@ -95,7 +101,7 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
       return end((file ? 'Ich habe den Text geändert.' : 'Der Text ist fertig.') + (/\[/.test(out) ? ' Füll die Stellen in [Klammern] noch aus.' : ''));
     }
     const out = await run([{ role: 'system', content: `Du bist Juno, eine eigene KI, die direkt auf dem Gerät läuft. Antworte in der Sprache der Person, freundlich, klar und kurz, das Wichtigste zuerst. Die Person schreibt oft mit Tippfehlern. Du kennst keine aktuellen Nachrichten und Preise. Wenn du etwas nicht sicher weißt, sag das ehrlich. ${about}` },
-      ...past.slice(-7).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 6000 : 1200) }))], { max: 900, warm: .4, on: text => text.trim() && o.onText({ text }), signal: o.signal });
+      ...past.slice(-5).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 5000 : 800) }))], { max: 900, warm: .4, on: text => text.trim() && o.onText({ text }), signal: o.signal });
     if (!out.trim()) throw { code: 'empty_completion' }; return { text: out, truncated: false };
   };
   sample.limits = async () => ({ tools: { maxCount: 9 } });
@@ -107,7 +113,8 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
   window.claude = { use: async n => ({ sample, downloads })[n] ?? null };
   addEventListener('DOMContentLoaded', () => {
     const s = document.getElementById('shareBtn'); s.onclick = async () => { try { await navigator.share({ title: 'Juno', url: location.href.split('#')[0] }); } catch (e) { if (e.name !== 'AbortError') copy(location.href.split('#')[0], s); } };
-    if (crashed) toast('Das große Modell war zu viel für dein Gerät. Juno nutzt jetzt „Schnell“.');
+    if (phone) { const b = document.getElementById('mode'); b.onclick = null; b.disabled = true; }
+    if (crashed) toast(crashed === 'big' ? 'Das große Modell war zu viel für dein Gerät. Juno nutzt jetzt „Schnell“.' : 'Beim Starten ist Juno zugegangen. Schließ andere Apps und versuch es nochmal, laden musst du nicht neu.');
     navigator.serviceWorker?.register('sw.js').catch(() => {});
   });
 })();
