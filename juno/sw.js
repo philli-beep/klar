@@ -1,5 +1,5 @@
 // Network first; the stored copy only answers when the phone is offline. The model itself is stored by its own library.
-const CACHE = 'juno-3';
+const CACHE = 'juno-4';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'lock.js', 'account.js', '../supabase.js', 'local.js', 'worker.js', 'manifest.webmanifest', 'icon-192.png']))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

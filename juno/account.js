@@ -24,16 +24,48 @@
     },
   }) };
   window.JUNO_CLOUD = { db, user: { id: async () => (await me)?.id } };
+  const root = document.documentElement, ls = { get: k => { try { return localStorage.getItem('juno.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('juno.' + k) : localStorage.setItem('juno.' + k, v); } catch {} } };
+  const inside = () => !!ls.get('auth'); // also true offline, when the session cannot be renewed right now
+  if (!inside()) root.classList.add('locked');
+  const passkeys = window.PublicKeyCredential ? fetch(API + '/auth/v1/settings', { headers: { apikey: PUB } }).then(r => r.json()).then(s => s.passkeys_enabled === true).catch(() => false) : Promise.resolve(false);
+  // the library keeps the passkey's own id to itself, the lock on this device needs it
+  async function caught(name, run) {
+    const C = navigator.credentials, real = C[name]; let id = '';
+    Object.defineProperty(C, name, { configurable: true, value: async o => { const c = await real.call(C, o); id = btoa(String.fromCharCode(...new Uint8Array(c.rawId))); return c; } });
+    try { const r = await run(); if (r.error) throw r.error; return id; } finally { delete C[name]; }
+  }
+  async function enter() { const id = await caught('get', () => sb.auth.signInWithPasskey()); ls.set('lock', id); ls.set('pk', '1'); ls.set('seen', String(Date.now())); }
+  async function register() {
+    let id;
+    try { id = await caught('create', () => sb.auth.registerPasskey()); } catch (e) { if (!/InvalidState|already|exists|registered/i.test(`${e?.name} ${e?.code} ${e?.message}`)) throw e; return enter(); } // this phone already has one for the account
+    const old = ls.get('lock'); ls.set('lock', id); ls.set('pk', '1');
+    if (old && old !== id) PublicKeyCredential.signalUnknownCredential?.({ rpId: location.hostname, credentialId: old.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }).catch(() => {}); // or the phone would offer both
+  }
+  async function logout() {
+    items.filter(i => !i.s).forEach(i => sync(i.id)); await chain;
+    if (items.some(i => !i.s)) return toast('Noch nicht alles ist online gespeichert. Geh ins Internet und versuch es nochmal.');
+    await sb?.auth.signOut({ scope: 'local' }).catch(() => {}); for (const k of ['items', 'auth', 'lock', 'lockAsk', 'pkAsk']) ls.set(k, null); location.reload();
+  }
+  window.JUNO_ACC = { inside, passkeys, register, logout };
+
   addEventListener('DOMContentLoaded', async () => {
     const $ = id => document.getElementById(id); let up = false;
     const say = (t, bad) => { $('aMsg').textContent = t; $('aMsg').classList.toggle('bad', !!bad); };
     const mode = v => { up = v; $('aName').hidden = !v; $('segIn').setAttribute('aria-selected', !v); $('segUp').setAttribute('aria-selected', v); $('aGo').textContent = v ? 'Konto anlegen' : 'Anmelden'; $('aPass').autocomplete = v ? 'new-password' : 'current-password';
       say(v ? 'Mindestens 8 Zeichen. Merk dir das Passwort gut, es lässt sich nicht per Mail zurücksetzen.' : ''); };
-    $('segIn').onclick = () => mode(false); $('segUp').onclick = () => mode(true);
-    const user = await me;
-    $('accIn').hidden = !user; $('authForm').hidden = !!user;
-    if (user) { const n = user.user_metadata?.name || user.email; $('accAva').textContent = n[0]; $('accName').textContent = n; $('accMail').textContent = user.email; }
+    $('logout').onclick = logout; $('sideAcc').onclick = () => go('more');
+    if (inside()) {
+      const user = await me || JSON.parse(ls.get('auth') || '{}').user, n = user?.user_metadata?.name || user?.email || 'Konto';
+      for (const id of ['accAva', 'sideAva']) $(id).textContent = n[0].toUpperCase(); for (const id of ['accName', 'sideName']) $(id).textContent = n; $('accMail').textContent = user?.email || ''; return;
+    }
+    const g = $('gate'); g.oncancel = e => e.preventDefault(); g.onclose = () => g.showModal(); g.showModal(); $('segIn').onclick = () => mode(false); $('segUp').onclick = () => mode(true);
     if (!sb) say('Zum Anmelden brauchst du Internet.', true);
+    const face = async auto => {
+      $('pkGo').disabled = true; say('');
+      try { await enter(); location.reload(); } catch (e) { if (auto !== true) say(/NotAllowed|cancel|abort/i.test(`${e?.name} ${e?.message}`) ? 'Abgebrochen. Hast du hier noch keinen Passkey, melde dich einmal mit E-Mail an.' : 'Das hat nicht geklappt. Melde dich mit E-Mail und Passwort an.', true); $('pkGo').disabled = false; }
+    };
+    $('pkGo').onclick = face;
+    if (sb && await passkeys) { $('pkGo').hidden = $('pkOr').hidden = false; if (ls.get('pk') === '1') setTimeout(() => face(true), 1900); } // starts by itself where a passkey was used before
     $('authForm').onsubmit = async e => {
       e.preventDefault(); if (!sb) return;
       const name = $('aName').value.trim(), email = $('aMail').value.trim().toLowerCase(), password = $('aPass').value;
@@ -47,13 +79,8 @@
         }
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw /invalid login/i.test(error.message) ? 'Falsches Passwort oder falsche E-Mail.' : 'Anmelden hat nicht geklappt. Bist du online?';
-        location.reload(); // starts again with the account; what was made without one is added to it
+        ls.set('seen', String(Date.now())); location.reload(); // starts again with the account; what was made without one is added to it
       } catch (err) { say(typeof err === 'string' ? err : 'Das hat nicht geklappt. Bist du online?', true); $('aGo').disabled = false; }
-    };
-    $('logout').onclick = async () => {
-      items.filter(i => !i.s).forEach(i => sync(i.id)); await chain;
-      if (items.some(i => !i.s)) return toast('Noch nicht alles ist online gespeichert. Geh ins Internet und versuch es nochmal.');
-      await sb.auth.signOut({ scope: 'local' }); try { localStorage.removeItem('juno.items'); localStorage.removeItem('juno.auth'); } catch {} location.reload();
     };
   });
 })();

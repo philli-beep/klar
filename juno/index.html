@@ -231,7 +231,7 @@ html,body{overflow:hidden;overscroll-behavior:none}
 .top{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px}
 .top h1{flex:1;min-width:0;text-align:center;font:700 17px/1.3 var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .view{flex:1;min-height:0;animation:swap .4s var(--ease)}
-@keyframes swap{from{opacity:0;transform:translateX(24px)}}
+@keyframes swap{from{opacity:0;transform:translateX(var(--from,24px))}}
 .scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;padding:6px max(16px,calc(50% - 350px)) 16px}
 .scroll>*{flex:none}
 .acts{display:flex;gap:8px;padding:4px 0 14px}
@@ -490,23 +490,34 @@ body{background:var(--page)}
 #lock .pill{min-width:260px;height:52px;font-size:17px}
 #lock .lnk{align-self:center;margin:6px 0 0;min-height:44px}
 .acc{display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:6px}
-.accF{display:grid;gap:10px;margin-bottom:10px}
-.accF h2{font:700 24px/1.2 var(--display)}
+.accF{width:min(360px,100%);margin:auto;padding:24px 0;display:grid;gap:10px;text-align:center}
+.accF .mark{margin:0 auto 4px}
+.accF h2{font:700 26px/1.2 var(--display);margin-bottom:8px}
 .accF p{color:var(--muted);font-size:15px}
 .accF .pill{height:50px;font-size:17px}
+.accF .field{width:100%;background:color-mix(in srgb,var(--bg) 78%,transparent)}
+#gate{background:var(--page)}#gate[open]{animation:none;padding:0 24px;overflow-y:auto}
+.dock::before{width:calc((100% - 10px)/3)}.dock.off::before{opacity:0}
+.side{display:flex;flex-direction:column;padding-bottom:0}.side>*{flex:none}
+.sideAcc{position:sticky;bottom:0;margin:auto -12px 0;width:calc(100% + 24px);min-height:64px;padding:10px 16px max(10px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);background:var(--page);font-size:17px;text-align:left}
+.sideAcc b{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sideAcc i{font-style:normal;color:var(--muted);transform:translateY(-3px)}
 #aMsg:empty{display:none}#aMsg.bad{color:#c50014;font-weight:600}
 .view .field,.view .area{width:100%}
 </style>
 </head>
 <body>
 <div id="edge" aria-hidden="true"></div>
-<script src="lock.js"></script>
+<script src="../supabase.js"></script>
+<script src="account.js?v=5"></script>
+<script src="lock.js?v=5"></script>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 21 21"><path class="hook" pathLength="1" d="M14 10v4.5a3.5 3.5 0 0 1-7 0"/><circle class="dot" cx="14" cy="5.6" r="1.7"/></svg><b><span>uno</span></b></div>
 
 <aside class="side" id="side" aria-label="Menü">
   <div class="sideTop"><label class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4 4"/></svg><span class="sr">Chats durchsuchen</span><input id="find" type="search" placeholder="Suchen" autocomplete="off"></label>
   <button type="button" class="ib" id="newChat2" aria-label="Neuer Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500H8A3.500 3.500 0 0 0 4.500 8v8A3.500 3.500 0 0 0 8 19.500h8a3.500 3.500 0 0 0 3.500-3.500v-4"/><path d="M10 14l.6-2.800 7.200-7.200a1.550 1.550 0 0 1 2.200 2.200l-7.200 7.200z"/></svg></button></div>
   <div id="histList"></div>
+  <button type="button" class="sideAcc" id="sideAcc" aria-label="Konto und Einstellungen"><span class="ava" id="sideAva"></span><b id="sideName"></b><i aria-hidden="true">⌄</i></button>
 </aside>
 
 <div class="app" id="app">
@@ -554,15 +565,7 @@ body{background:var(--page)}
 </div></section>
 
 <section class="view" id="v-more" hidden><div class="scroll">
-  <div class="card acc" id="accIn" hidden><span class="ava" id="accAva"></span><span class="who"><b id="accName"></b><small id="accMail"></small></span><button type="button" class="pill" id="logout">Abmelden</button></div>
-  <form class="accF" id="authForm" hidden>
-    <h2>Dein Konto</h2><p>Dann hast du deine Chats, Dateien und Kunden auf jedem Gerät. Dein Klar-Konto geht hier auch.</p>
-    <div class="seg"><button type="button" id="segIn" aria-selected="true">Anmelden</button><button type="button" id="segUp" aria-selected="false">Registrieren</button></div>
-    <label class="sr" for="aName">Dein Name</label><input class="field" id="aName" autocomplete="name" placeholder="Dein Name" maxlength="40" hidden>
-    <label class="sr" for="aMail">E-Mail</label><input class="field" id="aMail" type="email" autocomplete="username" placeholder="E-Mail" required>
-    <label class="sr" for="aPass">Passwort</label><input class="field" id="aPass" type="password" autocomplete="current-password" placeholder="Passwort" required>
-    <p id="aMsg" role="alert"></p><button class="pill primary" id="aGo">Anmelden</button>
-  </form>
+  <div class="card acc"><span class="ava" id="accAva"></span><span class="who"><b id="accName"></b><small id="accMail"></small></span><button type="button" class="pill" id="logout">Abmelden</button></div>
   <p class="sec">Aussehen</p>
   <div class="seg"><button type="button" id="lookL">Hell</button><button type="button" id="lookD">Dunkel</button></div>
   <div id="lockBox" hidden><p class="sec">Sicherheit</p>
@@ -570,13 +573,12 @@ body{background:var(--page)}
   <p class="sec">Das weiß Juno über dich</p>
   <textarea class="field area" id="mem" maxlength="4000" aria-label="Das weiß Juno über dich" placeholder="Zum Beispiel dein Name, deine Firma, wie Juno schreiben soll. Juno ergänzt das, wenn du sagst: Merk dir das."></textarea>
   <button type="button" class="pill primary wide" id="shareBtn">Juno mit anderen teilen</button>
-  <p class="none">Juno ist eine eigene KI und läuft direkt auf deinem Gerät, ohne Konto und ohne Limit. Ohne Konto bleibt alles nur hier. Mit Konto werden Chats, Dateien und Kunden zusätzlich online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License).</p>
+  <p class="none">Juno ist eine eigene KI und läuft direkt auf deinem Gerät, ohne Claude und ohne Limit. Die Antworten entstehen auf dem Gerät. Chats, Dateien und Kunden werden in deinem Konto online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License).</p>
 </div></section>
 <nav class="dock" id="dock" aria-label="Bereiche">
   <button type="button" data-v="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v8a2.500 2.500 0 0 1-2.500 2.500H10l-4.500 3.500V17A2 2 0 0 1 4 14.500z"/></svg>Chat</button>
   <button type="button" data-v="files"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="4"/><path d="M3.500 10h17M9.500 10v9.500"/></svg>Dateien</button>
   <button type="button" data-v="cust"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="7.500" width="17" height="12" rx="3"/><path d="M9 7.500V6a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 15 6v1.500M3.500 12.500h17"/></svg>Kunden</button>
-  <button type="button" data-v="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.700"/><path d="M4.500 20c.7-3.900 3.700-6 7.500-6s6.800 2.100 7.500 6"/></svg>Konto</button>
 </nav>
 <button type="button" id="scrim" aria-label="Menü schließen" tabindex="-1"></button>
 </div>
@@ -587,6 +589,20 @@ body{background:var(--page)}
   <h2 id="dlT"></h2><p id="dlP" role="status"></p><progress id="dlB" max="100" aria-label="Fortschritt"></progress>
   <button type="button" class="pill primary" id="dlGo">Laden</button><button type="button" class="pill" id="dlX">Abbrechen</button>
 </div></dialog>
+
+<dialog class="full" id="gate" aria-labelledby="gT">
+  <form class="accF" id="authForm">
+    <svg class="mark" viewBox="0 0 21 21" aria-hidden="true"><path class="hook" d="M14 10v4.5a3.5 3.5 0 0 1-7 0"/><circle class="dot" cx="14" cy="5.6" r="1.7"/></svg>
+    <h2 id="gT">Willkommen bei Juno</h2>
+    <button type="button" class="pill primary" id="pkGo" hidden>Mit Face ID anmelden</button><p id="pkOr" hidden>oder mit E-Mail</p>
+    <div class="seg"><button type="button" id="segIn" aria-selected="true">Anmelden</button><button type="button" id="segUp" aria-selected="false">Registrieren</button></div>
+    <label class="sr" for="aName">Dein Name</label><input class="field" id="aName" autocomplete="name" placeholder="Dein Name" maxlength="40" hidden>
+    <label class="sr" for="aMail">E-Mail</label><input class="field" id="aMail" type="email" autocomplete="username" placeholder="E-Mail" required>
+    <label class="sr" for="aPass">Passwort</label><input class="field" id="aPass" type="password" autocomplete="current-password" placeholder="Passwort" required>
+    <p id="aMsg" role="alert"></p><button class="pill primary" id="aGo">Anmelden</button>
+    <p>Dein Klar-Konto geht hier auch.</p>
+  </form>
+</dialog>
 
 <dialog class="sheet" id="cm" aria-label="Chat"><div class="sheetIn">
   <div class="sheetTop"><input class="ttl" id="cmT" maxlength="80" aria-label="Name des Chats"><button type="button" class="pill" data-close>Fertig</button></div>
@@ -625,9 +641,7 @@ body{background:var(--page)}
   <button type="button" class="pill danger" id="cfYes">Löschen</button><button type="button" class="pill" id="cfNo">Abbrechen</button>
 </div></dialog>
 <script>window.JUNO_OWN = true;</script>
-<script src="../supabase.js"></script>
-<script src="account.js"></script>
-<script src="local.js?v=4"></script>
+<script src="local.js?v=5"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -893,7 +907,7 @@ let pin = false; // right after sending, the new question is kept in place while
 const bottom = () => $('sc').scrollTo({ top: $('sc').scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
 function go(v) {
   view = v; menu(false);
-  [...$('dock').children].forEach((b, i) => { b.setAttribute('aria-current', b.dataset.v === v); if (b.dataset.v === v) $('dock').style.setProperty('--i', i); });
+  [...$('dock').children].forEach((b, i) => { b.setAttribute('aria-current', b.dataset.v === v); if (b.dataset.v === v) $('dock').style.setProperty('--i', i); }); $('dock').classList.toggle('off', !$('dock').querySelector('[aria-current="true"]'));
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'v-' + v;
   draw(); v === 'chat' && chat()?.msgs.length ? bottom() : document.querySelector(`#v-${v} .scroll`).scrollTo(0, 0);
 }
@@ -1131,20 +1145,33 @@ $('form').onmousedown = e => { if (e.target.closest('button')) e.preventDefault(
 $('sc').addEventListener('touchmove', () => pin = false, { passive: true });
 $('menu').onclick = () => { $('q').blur(); if ($('find').value) { $('find').value = ''; drawHist(); } menu(true); $('newChat2').focus({ preventScroll: true }); };
 $('scrim').onclick = () => menu(false); wide.onchange = () => menu(false);
-{ // swiping opens and closes the list of chats, the page follows the finger
-  const app = $('app'), W = () => Math.min(300, innerWidth * .8); let x0 = 0, y0 = 0, was = false, state = 0, dx = 0; // state: 0 waiting, 1 sideways, 2 not for us
+// a short tap in the hand: phones with a vibration call, and the iPhone through its own switch control, which has none
+function buzz() { navigator.vibrate?.(12); const l = el('label'), i = el('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.style.display = 'none'; l.append(i); document.head.append(l); l.click(); l.remove(); }
+{ // swiping turns the pages; to the right on the first page it opens the list of chats. What moves follows the finger
+  const app = $('app'), W = () => Math.min(300, innerWidth * .8), PAGES = ['chat', 'files', 'cust', 'more']; let x0 = 0, y0 = 0, was = false, state = 0, dx = 0, drawer = false; // state: 0 waiting, 1 sideways, 2 not for us
   const sideways = e => { for (let n = e; n && n !== app; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; };
+  const page = () => $('v-' + view), next = () => PAGES[PAGES.indexOf(view) + (dx < 0 ? 1 : -1)];
   addEventListener('touchstart', e => {
     const t = e.target; dx = 0; was = root.classList.contains('menu'); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
     state = wide.matches || e.touches.length > 1 || t.closest?.('dialog') || (!was && (sideways(t) || (t.matches?.('textarea,input') && t.value))) ? 2 : 0;
   }, { passive: true });
   addEventListener('touchmove', e => {
     if (state === 2) return; dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
-    if (!state) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return state = 2; if (Math.abs(dx) < 12) return; state = 1; root.classList.add('drag'); $('q').blur(); }
-    e.preventDefault(); app.style.transform = `translateX(${Math.max(0, Math.min(W(), (was ? W() : 0) + (was ? dx : Math.abs(dx))))}px)`;
+    if (!state) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return state = 2; if (Math.abs(dx) < 12) return;
+      state = 1; drawer = was || (view === 'chat' && dx > 0); if (drawer) root.classList.add('drag'); $('q').blur();
+    }
+    e.preventDefault();
+    if (drawer) app.style.transform = `translateX(${Math.max(0, Math.min(W(), (was ? W() : 0) + dx))}px)`;
+    else page().style.transform = `translateX(${next() ? dx : dx / 5}px)`; // beyond the last page it only gives a little
   }, { passive: false });
-  const end = () => { if (state !== 1) return; state = 2; root.classList.remove('drag'); app.style.transform = ''; menu(was ? dx > -60 : Math.abs(dx) > 60); };
-  addEventListener('touchend', end); addEventListener('touchcancel', end);
+  const end = () => {
+    if (state !== 1) return; state = 2;
+    if (drawer) { const to = was ? dx > -60 : dx > 60; root.classList.remove('drag'); app.style.transform = ''; menu(to); if (to !== was) buzz(); return; }
+    const from = page(), to = Math.abs(dx) > 60 && next(); from.style.transform = '';
+    if (to) { $('v-' + to).style.setProperty('--from', dx < 0 ? '70px' : '-70px'); go(to); buzz(); } else if (!reduce) from.animate([{ transform: `translateX(${dx / 3}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+  };
+  addEventListener('touchend', end); addEventListener('touchcancel', () => { dx = 0; end(); });
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('menu')) { menu(false); $('menu').focus(); } });
 $('form').onsubmit = e => { e.preventDefault(); send(); };

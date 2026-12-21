@@ -5,6 +5,7 @@
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   const on = () => !!ls.get(KEY), able = window.PublicKeyCredential ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false) : Promise.resolve(false);
   async function create() {
+    if (await window.JUNO_ACC?.passkeys) { await JUNO_ACC.register(); return seen(); } // one passkey for signing in and for the lock
     const c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Juno', id: location.hostname }, user: { id: rnd(16), name: 'Juno', displayName: 'Juno' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 6e4 } });
     ls.set(KEY, b64(c.rawId)); seen(); if (!on()) throw Error('not stored');
@@ -38,23 +39,21 @@
   }
   function lock() {
     if (d.open && !open) return; open = false; sure = false; root.classList.add('locked');
-    $('lockT').textContent = 'Juno ist gesperrt'; $('lockP').textContent = ''; $('lockGo').textContent = 'Mit Face ID öffnen'; $('lockNo').textContent = 'Geht nicht mehr?'; $('lockGo').onclick = null; d.onclick = e => { if (e.target.id !== 'lockNo' && !sure) ask(); };
-    $('lockNo').onclick = () => { // the way out when the passkey is gone must not show anything that was locked away
-      if (!sure) { sure = true; $('lockP').textContent = 'Du kannst Juno nur ganz zurücksetzen. Alle Chats, Dateien und Kunden sind dann gelöscht.'; $('lockNo').textContent = 'Alles löschen und neu anfangen'; return; }
-      for (const k of Object.keys(localStorage)) if (k.startsWith('juno.') && !/^juno\.(has2\.|fast)/.test(k)) localStorage.removeItem(k); location.reload();
-    };
+    $('lockT').textContent = 'Juno ist gesperrt'; $('lockP').textContent = ''; $('lockGo').textContent = 'Mit Face ID öffnen'; $('lockNo').textContent = 'Mit Passwort anmelden'; $('lockGo').onclick = null; d.onclick = e => { if (e.target.id !== 'lockNo' && !sure) ask(); };
+    $('lockNo').onclick = () => { sure = true; $('lockP').textContent = 'Einen Moment …'; JUNO_ACC.logout().finally(() => { sure = false; $('lockP').textContent = ''; }); }; // everything is kept online, so signing in again brings it back
     if (!d.open) d.showModal(); ask(true);
   }
-  function offer() { // asked once
-    ls.set('juno.lockAsk', '1'); $('lockT').textContent = 'Juno mit Face ID schützen?'; $('lockP').textContent = 'Dann kommst nur du rein.'; $('lockGo').textContent = 'Face ID einschalten'; $('lockNo').textContent = 'Jetzt nicht';
+  function offer(login) { // asked once
+    ls.set(login ? 'juno.pkAsk' : 'juno.lockAsk', '1'); d.onclick = null; $('lockT').textContent = login ? 'Mit Face ID einloggen?' : 'Juno mit Face ID schützen?'; $('lockP').textContent = login ? 'Dann brauchst du kein Passwort mehr, und nur du kommst rein.' : 'Dann kommst nur du rein.'; $('lockGo').textContent = 'Face ID einschalten'; $('lockNo').textContent = 'Jetzt nicht';
     $('lockGo').onclick = async () => { try { await create(); mark(); d.close(); } catch { $('lockP').textContent = 'Das hat nicht geklappt. Versuch es nochmal.'; } }; $('lockNo').onclick = () => d.close(); d.showModal();
   }
   const late = () => Date.now() - (Number(ls.get('juno.seen')) || 0) > AWAY, mark = () => $('lockSw')?.setAttribute('aria-checked', on());
-  if (on() && late()) lock();
-  document.addEventListener('visibilitychange', () => { if (!on() || !open) return; if (document.hidden) seen(); else if (late()) lock(); }); addEventListener('pagehide', () => { if (on() && open) seen(); });
+  if (on() && late() && window.JUNO_ACC.inside()) lock();
+  document.addEventListener('visibilitychange', () => { if (!on() || !open || !JUNO_ACC.inside()) return; if (document.hidden) seen(); else if (late()) lock(); }); addEventListener('pagehide', () => { if (on() && open) seen(); });
   addEventListener('DOMContentLoaded', async () => {
-    if (!await able && !on()) return; $('lockBox').hidden = false; mark();
+    if (!JUNO_ACC.inside() || (!await able && !on())) return; $('lockBox').hidden = false; mark();
     $('lockSw').onclick = async () => { try { if (!on()) await create(); else if (await check()) localStorage.removeItem(KEY); } catch { toast('Face ID hat nicht geklappt.'); } mark(); };
-    if (!on() && !ls.get('juno.lockAsk')) setTimeout(offer, 2000);
+    const login = await JUNO_ACC.passkeys && ls.get('juno.pk') !== '1';
+    if (login ? !ls.get('juno.pkAsk') : !on() && !ls.get('juno.lockAsk')) setTimeout(() => d.open || offer(login), 1900);
   });
 })();
