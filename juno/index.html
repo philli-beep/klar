@@ -563,7 +563,7 @@ body{background:var(--page)}
 <body>
 <div id="edge" aria-hidden="true"></div>
 <script src="../supabase.js"></script>
-<script src="account.js?v=7"></script>
+<script src="account.js?v=8"></script>
 <script src="lock.js?v=5"></script>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 21 21"><path class="hook" pathLength="1" d="M14 10v4.5a3.5 3.5 0 0 1-7 0"/><circle class="dot" cx="14" cy="5.6" r="1.7"/></svg><b><span>uno</span></b></div>
 
@@ -778,9 +778,9 @@ body{background:var(--page)}
 <script src="skills.js?v=3"></script>
 <script src="sales.js?v=1"></script>
 <script src="voice.js?v=1"></script>
-<script src="outlook.js?v=1"></script>
-<script src="mail.js?v=4"></script>
-<script src="local.js?v=12"></script>
+<script src="outlook.js?v=2"></script>
+<script src="mail.js?v=5"></script>
+<script src="local.js?v=13"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -1153,8 +1153,8 @@ function tools(c, made, ans, sample, status) {
       execute: i => { const l = (Array.isArray(i.ids) ? i.ids : []).map(x => get(String(x), 'file')).filter(f => f?.type === 'table'); if (l.length < 2) throw Error('Dafür braucht es zwei Tabellen.'); const r = mergeTables(l.map(f => ({ title: f.title, t: table(JSON.parse(f.data)) }))), d = JSON.stringify(r.t); if (d.length > 380000) throw Error('Zusammen sind die Tabellen zu groß.'); return { id: store({ titel: i.titel }, 'table', d).id, zeilen: r.t.rows.length, weggelassene_zeilen: r.cut, weggelassene_spalten: r.lost }; } },
     { name: 'entwirf_mail', description: 'Bereitet eine E-Mail als Entwurf vor. Sie wird nicht gesendet, die Person prüft sie und sendet selbst. an bleibt leer, wenn die Person keine Adresse genannt hat.', inputSchema: { type: 'object', properties: { ...base, an: S, betreff: S, text: S }, required: ['betreff', 'text'] },
       execute: i => { status('Schreibt die E-Mail'); return { id: store({ ...i, titel: i.titel || i.betreff }, 'mail', JSON.stringify({ an: String(i.an ?? '').slice(0, 200), betreff: String(i.betreff ?? '').slice(0, 200), text: String(i.text ?? '').slice(0, 50000) })).id, entwurf: true, gesendet: false }; } },
-    { name: 'suche_im_internet', description: 'Schlägt Fakten in der deutschen Wikipedia nach. Kurze Stichwörter, keine privaten Angaben. Hat keine Nachrichten und keine Preise.', inputSchema: { type: 'object', properties: { stichwoerter: S }, required: ['stichwoerter'] },
-      execute: async i => { status('Schlägt nach'); const l = await window.JUNO_WIKI(String(i.stichwoerter ?? '').slice(0, 100)); for (const x of l) if (ans.src.length < 6 && !ans.src.some(y => y.url === x.url)) ans.src.push({ url: x.url, title: x.title }); return l.map(x => x.text); } },
+    { name: 'suche_im_internet', description: 'Sucht im Internet, auch Aktuelles wie Nachrichten, Preise und Öffnungszeiten. Eine Frage pro Aufruf, höchstens zwei Aufrufe. Nie Kundennamen oder private Angaben suchen.', inputSchema: { type: 'object', properties: { stichwoerter: S }, required: ['stichwoerter'] },
+      execute: async i => { status('Sucht im Internet'); const q = String(i.stichwoerter ?? '').slice(0, 300); try { const w = await window.JUNO_AI({ action: 'search', q }), t = String(w.message?.content || ''); if (t) { for (const u of new Set(t.match(/https?:\/\/[^\s)\]>"'】]+/g) || [])) if (ans.src.length < 6) ans.src.push({ url: u, title: new URL(u).hostname }); return { ergebnis: t.slice(0, 5000) }; } } catch {} const l = await window.JUNO_WIKI(String(i.stichwoerter ?? '').slice(0, 100)); for (const x of l) if (ans.src.length < 6 && !ans.src.some(y => y.url === x.url)) ans.src.push({ url: x.url, title: x.title }); return l.map(x => x.text); } },
   ] : [];
   return [...search, ...own,
     { name: 'speichere_webseite', description: 'Speichert eine Webseite, ein kleines Spiel oder Werkzeug als eine vollständige HTML-Datei ohne externe Quellen, oder ersetzt eine bestehende (id).',

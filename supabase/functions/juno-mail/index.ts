@@ -32,14 +32,14 @@ async function signedIn(req: Request) {
   return !error && !!data.user;
 }
 
-async function read(host: string, user: string, pass: string, since: number) {
+async function read(host: string, user: string, pass: string, since: number, find = "") {
   const c = new ImapFlow({ ...split(host, 993), secure: true, auth: { user, pass }, logger: false, tls, greetingTimeout: 12000, socketTimeout: 40000 });
   c.on("error", () => {});
   await c.connect();
   try {
     const box = await c.mailboxOpen("INBOX", { readOnly: true }); // nothing is marked as read or changed
     const out: unknown[] = []; if (!box.exists) return { mails: out, next: Number(box.uidNext) };
-    const all = await c.search(since ? { uid: `${since}:*` } : { since: new Date(Date.now() - 7 * 864e5) }, { uid: true }) || [];
+    const all = await c.search(find ? { or: [{ from: find }, { subject: find }, { body: find }] } : since ? { uid: `${since}:*` } : { since: new Date(Date.now() - 7 * 864e5) }, { uid: true }) || [];
     for (const uid of all.filter((u: number) => u >= since).slice(-15).reverse()) {
       const m = await c.fetchOne(String(uid), { source: { maxLength: 3_000_000 }, flags: true }, { uid: true }); if (!m || !m.source) continue;
       const p = await simpleParser(m.source, { skipImageLinks: true }), from = p.from?.value?.[0];
@@ -64,6 +64,7 @@ Deno.serve(async (req: Request) => {
   if (!h || !mailRe.test(user) || !pass) return json({ error: "invalid" }, 400);
   try {
     if (b.action === "read") return json({ ...await read(h.imap, user, pass, Math.max(0, Math.floor(Number(b.since)) || 0)), canSend: !!h.smtp });
+    if (b.action === "find") { const q = String(b.q ?? "").replace(/[\r\n"\\]/g, " ").trim().slice(0, 80); return q ? json({ ...await read(h.imap, user, pass, 0, q), canSend: !!h.smtp }) : json({ error: "invalid" }, 400); }
     if (b.action === "send") {
       if (!h.smtp) return json({ error: "no_smtp" }, 400);
       const to = String(b.to ?? "").trim(), text = String(b.text ?? "").slice(0, 60000), subject = String(b.subject ?? "").replace(/[\r\n]+/g, " ").slice(0, 200);

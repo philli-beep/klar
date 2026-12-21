@@ -46,7 +46,7 @@
   async function logout() {
     items.filter(i => !i.s).forEach(i => sync(i.id)); await chain;
     if (items.some(i => !i.s)) return toast('Noch nicht alles ist online gespeichert. Geh ins Internet und versuch es nochmal.');
-    await sb?.auth.signOut({ scope: 'local' }).catch(() => {}); for (const k of ['items', 'auth', 'lock', 'lockAsk', 'pkAsk', 'mail', 'mailRule', 'ms']) ls.set(k, null); location.reload();
+    await sb?.auth.signOut({ scope: 'local' }).catch(() => {}); for (const k of ['items', 'auth', 'lock', 'lockAsk', 'pkAsk', 'mail', 'mailRule', 'mailAway', 'ms']) ls.set(k, null); location.reload();
   }
   window.JUNO_ACC = { inside, passkeys, register, logout };
 

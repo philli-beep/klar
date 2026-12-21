@@ -18,8 +18,8 @@ const Outlook = (() => {
     if (!m || m.state !== p.get('state') || Date.now() - m.t > 9e5) return false; if (p.has('error')) { toast('Die Anmeldung bei Microsoft wurde abgebrochen.'); return false; }
     try { const t = await token({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: back(), code_verifier: m.v }), u = await graph('?$select=mail,userPrincipalName', {}, t.at); local.set('mail', JSON.stringify({ provider: 'outlook', user: u.mail || u.userPrincipalName, canSend: true, ...t })); forget('mailRule'); toast('Outlook ist verbunden.'); return true; } catch { toast('Outlook ließ sich nicht verbinden. Versuch es nochmal.'); return false; }
   }
-  async function read(since) { // the same shape as the other mailboxes; the time of arrival takes the place of the running number
-    const from = new Date(since || Date.now() - 7 * 864e5).toISOString(), r = await graph('/mailFolders/inbox/messages?' + new URLSearchParams({ $top: '15', $orderby: 'receivedDateTime desc', $filter: `receivedDateTime ge ${from}`, $select: 'id,subject,from,receivedDateTime,isRead,hasAttachments,internetMessageId,body,internetMessageHeaders' })), mails = [];
+  async function read(since, find) { // the same shape as the other mailboxes; the time of arrival takes the place of the running number
+    const from = new Date(since || Date.now() - 7 * 864e5).toISOString(), r = await graph('/mailFolders/inbox/messages?' + new URLSearchParams({ $top: '15', ...(find ? { $search: `"${find.replace(/["\\]/g, ' ')}"` } : { $orderby: 'receivedDateTime desc', $filter: `receivedDateTime ge ${from}` }), $select: 'id,subject,from,receivedDateTime,isRead,hasAttachments,internetMessageId,body,internetMessageHeaders' })), mails = [];
     for (const m of r.value || []) {
       const h = Object.fromEntries((m.internetMessageHeaders || []).map(x => [x.name.toLowerCase(), x.value])), f = m.from?.emailAddress || {}, a = m.hasAttachments ? (await graph(`/messages/${encodeURIComponent(m.id)}/attachments`).catch(() => ({}))).value || [] : [];
       mails.push({ uid: Date.parse(m.receivedDateTime), from: f.address || '', name: f.name || '', subject: m.subject || '', at: Date.parse(m.receivedDateTime), text: (m.body?.content || '').slice(0, 6000), seen: !!m.isRead, id: m.internetMessageId || '',
@@ -29,5 +29,5 @@ const Outlook = (() => {
     return { mails, next: mails.length ? Math.max(...mails.map(m => m.uid)) + 1 : since || Date.now(), canSend: true };
   }
   const send = b => graph('/sendMail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: { subject: b.subject, body: { contentType: 'Text', content: b.text }, toRecipients: [{ emailAddress: { address: b.to } }], ...(b.auto && { internetMessageHeaders: [{ name: 'X-Auto-Response-Suppress', value: 'All' }] }), attachments: b.file ? [{ '@odata.type': '#microsoft.graph.fileAttachment', name: b.file.name, contentBytes: b.file.data }] : [] } }) });
-  return { login, returned, call: b => b.action === 'read' ? read(b.since) : send(b) };
+  return { login, returned, call: b => b.action === 'read' ? read(b.since) : b.action === 'find' ? read(0, b.q) : send(b) };
 })();
