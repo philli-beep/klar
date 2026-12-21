@@ -670,7 +670,7 @@ body{background:var(--page)}
   </div>
   <div data-page="voice" hidden>
   <div class="seg"><button type="button" id="voF">Frau</button><button type="button" id="voM">Mann</button><button type="button" id="voR">Mechanisch</button></div>
-  <p class="hint">Beim Antippen hörst du eine Probe. Du kannst auch sagen: „Sprich als Mann“ oder „Sprich mechanisch“. Welche Stimmen es gibt, hängt von deinem Gerät ab.</p>
+  <p class="hint">Beim Antippen hörst du eine Probe. Du kannst auch sagen: „Sprich als Mann“ oder „Sprich mechanisch“. „Mechanisch“ ist Junos eigene Stimme und klingt auf jedem Gerät gleich. Frau und Mann sind die Stimmen deines Geräts.</p>
   </div>
   <div data-page="lock" hidden><div id="lockBox" hidden>
   <div class="card"><button type="button" class="set" role="switch" id="lockSw" aria-checked="false"><span class="who">Nur mit Face ID öffnen<small>Oder mit dem Schutz deines Geräts</small></span><i class="sw"></i></button></div></div>
@@ -783,7 +783,8 @@ body{background:var(--page)}
 <script src="words.js?v=1"></script>
 <script src="skills.js?v=6"></script>
 <script src="sales.js?v=1"></script>
-<script src="voice.js?v=5"></script>
+<script src="pico.js?v=1"></script>
+<script src="voice.js?v=6"></script>
 <script src="outlook.js?v=2"></script>
 <script src="mail.js?v=6"></script>
 <script src="local.js?v=18"></script>
@@ -1476,7 +1477,7 @@ hot?.snapshot?.(() => ({ q: $('q').value, chatId })); hot?.ready?.(d => { if (d?
 addEventListener('claude:export', e => e.detail.setRows('#fileList', all('file').map(f => ({ Titel: f.title, Art: KIND[f.type], Kunde: get(f.cust)?.title || '', Inhalt: f.data }))));
 markMode(); go('chat');
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed. An iPhone keeps an app that was only put aside alive for days.
-const BUILD = 'ac6f538037';
+const BUILD = '58deae9246';
 let checked = Date.now();
 async function update() {
   if (document.hidden || Date.now() - checked < 60000 || ctl || $('q').value.trim() || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;

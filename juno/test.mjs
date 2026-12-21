@@ -69,6 +69,12 @@ assert.equal(st('Wie geht das mit der Marge'), null); assert.equal(st('super Ang
 assert.equal(K.tidy('Hallo Phil! Das ist eine gute Frage. Der Eiffelturm ist 330 Meter hoch. Ich hoffe, du hattest einen schönen Tag! 😊'), 'Der Eiffelturm ist 330 Meter hoch.');
 assert.equal(K.tidy('Natürlich! Die Marge ist 60 %, das sind 1.200,50 € z. B. bei 3 Stück. Wenn du weitere Fragen hast, melde dich gerne. Viel Erfolg!'), 'Die Marge ist 60 %, das sind 1.200,50 € z. B. bei 3 Stück.');
 assert.equal(K.tidy('Gerne!\n\n- Punkt eins\n- Ich hoffe, das bleibt\n\nLass mich wissen, ob das passt.'), '- Punkt eins\n- Ich hoffe, das bleibt'); assert.equal(K.tidy('Klar, das geht so: Öffne die Datei.'), 'Klar, das geht so: Öffne die Datei.'); assert.equal(K.tidy('Hallo!'), ''); assert.equal(K.tidy('Ich hoffe, das'), '');
+// the mechanical voice really produces sound, of a sensible length and never too loud
+const P8 = new Function(readFileSync(new URL('pico.js', import.meta.url), 'utf8').split('// </logic8>')[0] + '; return { picoEngine, picoText, metal };')();
+const sayP = P8.picoEngine(await (await import('./pico/svoxpico.js')).default(), readFileSync(new URL('pico/de-DE_ta.bin', import.meta.url)), readFileSync(new URL('pico/de-DE_gl0_sg.bin', import.meta.url)));
+const one = sayP(P8.picoText('Hallo, ich bin Juno.')), two = sayP(P8.picoText('Hallo, ich bin Juno. Die Marge liegt bei 42 Prozent, das Update ist da.')), ring = P8.metal(one);
+assert.ok(one.length > 16000 && one.length < 16000 * 5); assert.ok(two.length > one.length * 2); assert.ok(one.some(x => Math.abs(x) > 3000)); assert.ok(ring.every(x => Math.abs(x) <= .9001)); assert.ok(ring.some(x => Math.abs(x) > .3));
+assert.match(P8.picoText('Die Marge im Team <b>'), /Marsche im Tihm  b /); assert.equal(sayP(P8.picoText('Hallo, ich bin Juno.')).length, one.length);
 // the build stamp must match the files, or apps that are still open would never notice a new version. Set it with: node juno/test.mjs --stamp
 const here = new URL('.', import.meta.url), STAMP = /(const BUILD = ')\w*/, shell = readFileSync(new URL('index.html', here), 'utf8'), digest = createHash('sha256');
 for (const f of readdirSync(here).filter(f => /\.(js|html)$/.test(f)).sort()) digest.update(f === 'index.html' ? shell.replace(STAMP, '$1') : readFileSync(new URL(f, here)));
