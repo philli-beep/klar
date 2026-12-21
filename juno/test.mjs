@@ -1,5 +1,6 @@
 // node juno/test.mjs : checks the pure helpers in local.js
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 const src = readFileSync(new URL('local.js', import.meta.url), 'utf8');
 const { intent, sum, topic, page } = new Function(src.slice(src.indexOf('// <logic2>'), src.indexOf('// </logic2>')) + '; return { intent, sum, topic, page };')();
@@ -61,7 +62,12 @@ assert.deepEqual([pickVoice(vo, 'r').voice.name, pickVoice(vo, 'r').pitch], ['Ro
 assert.equal(command('sprich mechanisch').voice, 'r'); assert.equal(command('mach eine Roboterstimme').voice, 'r'); assert.equal(command('rede wie Jarvis').voice, 'r'); assert.equal(command('schreib einen Text über Roboter und ihre Stimme'), null);
 // small talk
 const st = (q, n) => K.smalltalk(q, n, l => l[0]);
-assert.equal(st('Hallo!', 'Phil'), 'Hey, Phil! Schön, von dir zu hören. Was steht an?'); assert.match(st('hey juno'), /^Hey! /); assert.match(st('Wie gehts dir?'), /Und dir/); assert.match(st('danke dir'), /gern/i); assert.match(st('Wer bist du?'), /Juno/); assert.match(st('du bist dumm'), /Tut mir leid/); assert.match(st('erzähl mir einen Witz'), /\?/);
+assert.equal(st('Hallo!', 'Phil'), 'Hallo, Phil. Was kann ich für dich tun?'); assert.equal(st('hey juno'), 'Hallo. Was kann ich für dich tun?'); assert.equal(st('Wie gehts dir?'), 'Gut, danke. Was brauchst du?'); assert.equal(st('danke dir'), 'Gern.'); assert.match(st('Wer bist du?'), /Juno/); assert.match(st('du bist dumm'), /mein Fehler/); assert.match(st('erzähl mir einen Witz'), /\?/);
 for (const q of ['Hallo, mach mir eine Tabelle für Kunden', 'Danke, und jetzt sortier nach Datum', 'Wie geht Excel?', 'Schreib einen Witz in die Mail an Max', 'Was kannst du mir über Berlin sagen', 'gut']) assert.equal(st(q) === null || q === 'gut', true, q);
 assert.equal(st('Wie geht das mit der Marge'), null); assert.equal(st('super Angebot für Müller: 3 Fenster je 5 €'), null);
+// the build stamp must match the files, or apps that are still open would never notice a new version. Set it with: node juno/test.mjs --stamp
+const here = new URL('.', import.meta.url), STAMP = /(const BUILD = ')\w*/, shell = readFileSync(new URL('index.html', here), 'utf8'), digest = createHash('sha256');
+for (const f of readdirSync(here).filter(f => /\.(js|html)$/.test(f)).sort()) digest.update(f === 'index.html' ? shell.replace(STAMP, '$1') : readFileSync(new URL(f, here)));
+const build = digest.digest('hex').slice(0, 10);
+if (process.argv.includes('--stamp')) writeFileSync(new URL('index.html', here), shell.replace(STAMP, '$1' + build)); else assert.equal(STAMP.exec(shell)[0].slice(15), build, 'the files changed, run: node juno/test.mjs --stamp');
 console.log('ok');

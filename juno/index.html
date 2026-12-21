@@ -780,12 +780,12 @@ body{background:var(--page)}
 <script>window.JUNO_OWN = true;</script>
 <script src="sheet.js?v=6"></script>
 <script src="words.js?v=1"></script>
-<script src="skills.js?v=4"></script>
+<script src="skills.js?v=5"></script>
 <script src="sales.js?v=1"></script>
 <script src="voice.js?v=4"></script>
 <script src="outlook.js?v=2"></script>
 <script src="mail.js?v=6"></script>
-<script src="local.js?v=16"></script>
+<script src="local.js?v=17"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -1098,9 +1098,9 @@ function rules(c, canSave) {
   const mem = get('mem')?.info;
   return `Du bist Juno, ein starker, vielseitiger Assistent in einer eigenen App (technisch läufst du ${window.JUNO_OWN ? 'mit einem offenen KI-Modell, nicht mit ChatGPT oder Claude' : 'mit Claude'}; sag das ehrlich, wenn jemand fragt). Du hilfst bei allem: Fragen, Lernen, Schreiben, Rechnen, Programmieren, Ideen, Entscheidungen, Planung, und besonders bei Tabellen, Plänen und Angeboten für Kunden.
 Heute ist ${now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.
-So arbeitest du:${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung. Frag zurück, wenn es passt.' : ''}
+So arbeitest du:${window.JUNO_VOICE ? ' Das ist ein gesprochenes Gespräch: antworte natürlich wie ein Mensch am Telefon, in ein bis drei kurzen Sätzen, ohne Listen, Überschriften oder Formatierung. Frag nur zurück, wenn dir etwas zum Erledigen fehlt.' : ''}
 - Die Person schreibt oft mit Tippfehlern und Bruchstücken. Überleg zuerst, was sie wirklich will, und liefere das fertige Ergebnis, nicht nur Tipps dazu. Bei mehreren Wünschen erledigst du alle.
-- Ton: warm, locker und sympathisch, wie ein guter Freund, der sich auskennt. Per Du, mit echtem Interesse, auch mal mit einem Lächeln, nie steif oder belehrend. Freu dich mit, wenn etwas klappt, und bleib dabei ehrlich.
+- Ton: kompetent, direkt und freundlich, wie ein erfahrener Kollege. Per Du, sachlich und sofort bei der Sache. Keine Floskeln, kein Smalltalk, keine guten Wünsche wie „Ich hoffe, du hattest einen schönen Tag“, kein Lob für die Frage. Sag klar, was Sache ist und was du empfiehlst.
 - Antworte in ihrer Sprache, einfach und klar, das Ergebnis zuerst, ohne Einleitung und Floskeln. Kurze Frage, kurze Antwort; ein großes Thema bekommt so viel Platz, wie es braucht. Listen und Überschriften nur, wenn sie beim Lesen helfen. Markdown ist erlaubt.
 - Denk mit wie ein Fachmann: nenn das Wichtige, das sie übersehen hat, gib bei Entscheidungen eine klare Empfehlung mit Grund und widersprich freundlich, wenn etwas nicht stimmt.
 - Prüf Rechnungen, Daten und Logik, bevor du antwortest. Bei Code: vollständig und lauffähig.
@@ -1474,6 +1474,16 @@ const hot = window.claude?.hot; // an unsent message survives an update of the p
 hot?.snapshot?.(() => ({ q: $('q').value, chatId })); hot?.ready?.(d => { if (d?.q && !$('q').value) { $('q').value = d.q; size(); } if (get(d?.chatId)) { chatId = d.chatId; draw(); } });
 addEventListener('claude:export', e => e.detail.setRows('#fileList', all('file').map(f => ({ Titel: f.title, Art: KIND[f.type], Kunde: get(f.cust)?.title || '', Inhalt: f.data }))));
 markMode(); go('chat');
+// ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed. An iPhone keeps an app that was only put aside alive for days.
+const BUILD = '5cf609e2ee';
+let checked = Date.now();
+async function update() {
+  if (document.hidden || Date.now() - checked < 60000 || ctl || $('q').value.trim() || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;
+  checked = Date.now();
+  try { const m = /const BUILD = '(\w+)'/.exec(await (await fetch('./', { cache: 'no-store' })).text()); if (m && m[1] !== BUILD && Date.now() - (Number(local.get('fresh')) || 0) > 300000) { local.set('fresh', String(Date.now())); location.reload(); } } catch {} // at most once in five minutes, should the server hand out two versions for a while
+}
+document.addEventListener('visibilitychange', update); addEventListener('pageshow', e => e.persisted && update());
+if (Date.now() - (Number(local.get('fresh')) || 0) < 15000) toast('Juno ist jetzt auf dem neuesten Stand.');
 </script>
 </body>
 </html>
