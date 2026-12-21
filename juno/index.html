@@ -504,6 +504,10 @@ body{background:var(--page)}
 .sideAcc i{font-style:normal;color:var(--muted);transform:translateY(-3px)}
 #aMsg:empty{display:none}#aMsg.bad{color:#c50014;font-weight:600}
 .view .field,.view .area{width:100%}
+#photoL[hidden]+label+textarea{padding-left:2px}
+.fcs{display:grid;gap:8px}.fcs .pill{height:46px}
+.sent{display:flex;align-items:center;gap:8px;font-weight:600}.sent svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.more{margin:14px;position:sticky;left:14px}
 </style>
 </head>
 <body>
@@ -543,6 +547,7 @@ body{background:var(--page)}
     <div class="ctx" id="ctx" hidden><span id="ctxT"></span><button type="button" id="ctxX" aria-label="Nicht mehr daran arbeiten">×</button></div>
     <p class="say" id="say" role="status" hidden></p>
     <form class="box" id="form" autocomplete="off">
+      <label class="ib sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11.500l-7.300 7.300a4.700 4.700 0 0 1-6.700-6.700l7.800-7.800a3.100 3.100 0 0 1 4.400 4.400l-7.700 7.700a1.550 1.550 0 0 1-2.200-2.200l6.700-6.700"/></svg><span class="sr">Excel-Datei dazugeben</span><input class="sr" type="file" id="attach" accept=".xlsx,.xls,.xlsm,.ods,.csv,.tsv,.txt,.md" multiple></label>
       <label class="ib sm" id="photoL" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><circle cx="9" cy="10.500" r="1.600"/><path d="M4 17l5-4 3.500 2.500L16 12l4.500 4"/></svg><span class="sr">Foto dazugeben</span><input class="sr" type="file" id="photo" multiple></label>
       <label class="sr" for="q">Nachricht an Juno</label>
       <textarea id="q" rows="1" maxlength="8000" placeholder="Frag Juno irgendwas"></textarea>
@@ -641,7 +646,8 @@ body{background:var(--page)}
   <button type="button" class="pill danger" id="cfYes">Löschen</button><button type="button" class="pill" id="cfNo">Abbrechen</button>
 </div></dialog>
 <script>window.JUNO_OWN = true;</script>
-<script src="local.js?v=5"></script>
+<script src="sheet.js?v=6"></script>
+<script src="local.js?v=6"></script>
 <script>
 // <logic> pure helpers, checked by test.mjs
 const colName = c => (c > 25 ? String.fromCharCode(64 + Math.floor(c / 26)) : '') + String.fromCharCode(65 + c % 26);
@@ -662,7 +668,7 @@ function cell(v) { // whatever a person or the AI puts into a cell -> number, te
 function table(o) { // everything read from storage or sent by the AI passes through here
   const cols = (Array.isArray(o?.cols) ? o.cols : []).slice(0, 40).map(c => String(c ?? '').slice(0, 80));
   if (!cols.length) return null;
-  const rows = (Array.isArray(o.rows) ? o.rows : []).slice(0, 1000).filter(Array.isArray).map(r => cols.map((_, c) => cell(r[c])));
+  const rows = (Array.isArray(o.rows) ? o.rows : []).slice(0, 3000).filter(Array.isArray).map(r => cols.map((_, c) => cell(r[c])));
   return { cols, rows };
 }
 
@@ -855,12 +861,13 @@ function fileCard(id) {
   w.append(el('b', '', f.title), el('small', '', KIND[f.type] + ' gespeichert'));
   b.append(svg('ok', '<circle pathLength="1" cx="12" cy="12" r="10"/><path pathLength="1" d="M7.500 12.500l3 3 6-6.500"/>'), w, el('span', 'go2', '›')); b.onclick = () => openFile(id);
   if (f.type === 'svg') { const p = picture(f); p.onclick = () => openFile(id); const w = el('div', 'pic'); w.append(p, b); return w; }
+  if (window.JUNO_OWN && downloads && f.type === 'table') { const w = el('div', 'fcs'), x = el('button', 'pill', 'Excel-Datei laden'); x.onclick = () => exportFile(f, t => { x.textContent = t || 'Excel-Datei laden'; if (/^(Gespeichert|Speichern)/.test(t)) setTimeout(() => x.textContent = 'Excel-Datei laden', 2500); }); w.append(b, x); return w; }
   return b;
 }
 // a drawing only ever runs as a picture, where scripts and outside links are dead
 const picture = f => { const i = el('img'); i.alt = f.title; i.src = 'data:image/svg+xml,' + encodeURIComponent(f.data); return i; };
 const bubble = (m, n, l) => {
-  if (m.r === 'me') return [el('div', 'msg me', m.t)];
+  if (m.r === 'me') return [...m.f.map(id => { const x = el('button', 'msg me sent', get(id, 'file')?.title || 'Datei'); x.prepend(svg('', ICON.table)); x.onclick = () => openFile(id); return x; }), ...(m.t ? [el('div', 'msg me', m.t)] : [])];
   const out = [];
   if (m.t) { const b = el('div', 'msg klar'); b.append(md(m.t)); out.push(b); }
   out.push(...m.f.map(fileCard));
@@ -1045,7 +1052,7 @@ async function send(again) {
   } finally {
     pen?.w.stop(); pin = false; ctl = null; busy(false);
     const k = get(id, 'chat'); // it may have been deleted or reloaded meanwhile
-    if (k && (ans.t || made.length)) { k.msgs.push(ans); k.msgs = k.msgs.slice(-60); if (made.length === 1) k.file = made[0]; put(k); }
+    if (k && (ans.t || made.length)) { k.msgs.push(ans); k.msgs = k.msgs.slice(-60); if (made.length === 1 && !(window.JUNO_OWN && get(made[0])?.type === 'svg' && get(k.file)?.type === 'table')) k.file = made[0]; /* a chart must not push the table out of the chat */ put(k); }
     draw(); if (view === 'chat' && chatId === id) $('thread').querySelectorAll('.last .fc').forEach(e => e.classList.add('new')); else if (k) toast('Juno ist fertig', 'Ansehen', () => { for (const d of document.querySelectorAll('dialog[open]')) close(d); chatId = id; go('chat'); });
   }
 }
@@ -1062,8 +1069,8 @@ function openCust(id) {
 // ---- one file, full screen
 const cur = () => get(fileId, 'file'), tab = () => { try { return table(JSON.parse(cur().data)); } catch { return null; } };
 const write = t => { const f = cur(); f.data = typeof t === 'string' ? t : JSON.stringify(t); put(f); };
-function openFile(id) { fileId = id; if (!cur()) return; editing = false; $('fMsg').hidden = true; drawFile(); if (!$('file').open) $('file').showModal(); $('fBody').scrollTo(0, 0); }
-let editing = false;
+function openFile(id) { fileId = id; shown = 300; if (!cur()) return; editing = false; $('fMsg').hidden = true; drawFile(); if (!$('file').open) $('file').showModal(); $('fBody').scrollTo(0, 0); }
+let editing = false, shown = 300; // a long table is drawn in part, drawing thousands of rows would freeze a phone
 function paint(T, t, v) { // fills the cells in place, so a tap on the next cell still lands while the last one is being saved
   for (const e of T.querySelectorAll('[data-c]')) {
     const r = +e.dataset.r, c = +e.dataset.c; if (e.querySelector('input')) continue;
@@ -1085,11 +1092,12 @@ function drawFile() {
   const t = tab() || { cols: ['Spalte'], rows: [] }, v = calc(t), T = el('table', 'grid2'), h = T.createTHead().insertRow(), body = T.createTBody();
   h.append(el('th', 'no'));
   t.cols.forEach((c, i) => { const th = el('th'); th.dataset.c = i; th.dataset.r = -1; th.tabIndex = 0; h.append(th); });
-  t.rows.forEach((r, i) => {
+  t.rows.slice(0, shown).forEach((r, i) => {
     const tr = body.insertRow(), no = tr.insertCell(), d = el('button', '', i + 2); no.className = 'no'; d.dataset.del = i; d.setAttribute('aria-label', `Zeile ${i + 2} löschen`); no.append(d);
     r.forEach((_, c) => { const td = tr.insertCell(); td.dataset.r = i; td.dataset.c = c; td.tabIndex = 0; });
   });
-  paint(T, t, v); b.replaceChildren(T); b.scrollTo(x, y);
+  paint(T, t, v); b.replaceChildren(T);
+  if (t.rows.length > shown) { const m = el('button', 'pill more', `Alle ${t.rows.length} Zeilen zeigen`); m.onclick = () => { shown = 3000; drawFile(); }; b.append(m); } b.scrollTo(x, y);
 }
 function editCell(td) {
   if (td.querySelector('input')) return;
@@ -1100,7 +1108,7 @@ function editCell(td) {
     if (over) return; over = true;
     const n = tab(); // read again, Juno may have changed the file meanwhile
     if (keep && fileId === id && n && (r < 0 ? c in n.cols : n.rows[r])) { const v = r < 0 ? i.value.trim().slice(0, 80) : cell(i.value); if (v !== raw) { if (r < 0) n.cols[c] = v; else n.rows[r][c] = v; write(n); } }
-    i.remove(); const now = tab(), T = $('fBody').firstChild; if (fileId === id && now && T?.rows?.length === now.rows.length + 1 && T.rows[0].cells.length === now.cols.length + 1) paint(T, now, calc(now)); else if (cur()) drawFile(); if (next) $('fBody').querySelector(`[data-r="${r + 1}"][data-c="${c}"]`)?.focus();
+    i.remove(); const now = tab(), T = $('fBody').firstChild; if (fileId === id && now && T?.rows?.length === Math.min(shown, now.rows.length) + 1 && T.rows[0].cells.length === now.cols.length + 1) paint(T, now, calc(now)); else if (cur()) drawFile(); if (next) $('fBody').querySelector(`[data-r="${r + 1}"][data-c="${c}"]`)?.focus();
   };
   i.onblur = () => done(true); i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); done(true, true); } if (e.key === 'Escape') { e.preventDefault(); done(false); } };
 }
@@ -1129,10 +1137,10 @@ async function png(f) {
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
   return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(), 'image/png'));
 }
-async function exportFile() {
-  const f = cur(), m = t => { $('fMsg').textContent = t; $('fMsg').hidden = !t; }; m('Datei wird gebaut …');
+async function exportFile(f = cur(), m0) {
+  const m = m0 || (t => { $('fMsg').textContent = t; $('fMsg').hidden = !t; }); m('Datei wird gebaut …');
   try {
-    const data = await { table: xlsx, text: docx, svg: png }[f.type](f);
+    const data = await { table: window.JUNO_OWN ? niceXlsx : xlsx, text: docx, svg: png }[f.type](f);
     await downloads.save({ filename: (f.title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'Juno') + { table: '.xlsx', text: '.docx', svg: '.png' }[f.type], data }); m('Gespeichert.');
   } catch (e) { m(e?.code === 'declined' ? '' : e?.code === 'host_unavailable' ? 'Diese App kann keine Dateien speichern. Öffne Juno am Computer im Browser.' : 'Speichern hat nicht geklappt. Versuch es nochmal.'); }
 }
@@ -1206,7 +1214,7 @@ $('newText').onclick = () => { blank('text', 'Neuer Text', ''); editing = true; 
 $('fT').onchange = () => { const f = cur(); if (f) { f.title = $('fT').value.trim() || f.title; put(f); } };
 $('fDel').onclick = () => { const f = cur(); if (f) ask('Datei löschen?', `„${f.title}“ ist dann weg.`, () => { drop(f.id); close($('file')); }); };
 $('fAi').onclick = () => { const f = cur(); close($('file')); if ($('cust').open) close($('cust')); startChat({ file: f.id, cust: f.cust }); };
-$('fRow').onclick = () => { const t = tab(); if (t && t.rows.length < 1000) { write(addRow(t)); drawFile(); } };
+$('fRow').onclick = () => { const t = tab(); if (t && t.rows.length < 3000) { write(addRow(t)); if (t.rows.length >= shown) shown = 3000; drawFile(); } };
 $('fCol').onclick = () => { const t = tab(); if (t && t.cols.length < 40) { t.cols.push('Neu'); t.rows.forEach(r => r.push('')); write(t); drawFile(); $('fBody').scrollLeft = 1e5; } };
 $('fCopy').onclick = () => copy(cur().data, $('fCopy'));
 $('fEdit').onclick = () => { $('fA')?.save(); editing = !editing; drawFile(); $('fA')?.focus(); };

@@ -65,7 +65,7 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
       d.showModal();
     });
   }
-  const run = (messages, { max = 700, warm = 0, on, signal }) => new Promise((ok, no) => {
+  const runNow = (messages, { max = 700, warm = 0, on, signal }) => new Promise((ok, no) => {
     const id = ++seq; if (signal?.aborted) return no({ code: 'cancelled' }); let last = '';
     signal?.addEventListener('abort', () => { w?.postMessage({ type: 'stop' }); clearTimeout(dog); if (jobs.delete(id)) no({ code: 'cancelled', text: last }); }, { once: true });
     // a graphics chip that ran out of memory simply stops answering
@@ -75,21 +75,31 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
   const EX = [{ role: 'user', content: 'Putzplan für zwei Tage mit Uhrzeit und Status' }, { role: 'assistant', content: '| Tag | Uhrzeit | Aufgabe | Wer | Status |\n|---|---|---|---|---|\n| Montag | 09:00 | Küche putzen | | offen |\n| Dienstag | 10:00 | Bad putzen | | offen |' },
     { role: 'user', content: 'Tabelle für Einkauf mit Preisen' }, { role: 'assistant', content: '| Artikel | Menge | Preis € | Summe € |\n|---|---|---|---|\n| Mehl | 2 | | |\n| Milch | 3 | | |' }];
   const sample = async (input, o) => {
-    const want = o.modelTier === 'complex' ? 'big' : 'small'; if (!w || size !== want) await setup(want);
+    const want = o.modelTier === 'complex' ? 'big' : 'small', run = async (m, x) => { if (!w || size !== want) await setup(want); return runNow(m, x); }; // working on a table needs no model, so it is only loaded when it is really used
     if (o.signal?.aborted) throw { code: 'cancelled' };
     const { file, cust, mem, status } = o.about || {}, past = input.slice(1), q = past.at(-1).content, day = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const about = `Heutiges Datum, nur wenn es gebraucht wird: ${day}.${mem ? ` Über die Person: ${mem.slice(0, 600)}` : ''}${cust ? ` Es geht um den Kunden ${cust.title}. Notizen: ${cust.info.slice(0, 800) || 'keine'}` : ''}`, src = past.map(m => m.content).join(' ') + (cust?.info || '') + (mem || '') + (file?.data || '');
     const tool = n => o.tools.find(t => t.name === n), who = cust?.title || all('cust').find(k => q.toLowerCase().includes(k.title.toLowerCase()))?.title || (/kund\w*\s+([A-ZÄÖÜ][\wäöüß&.-]+)/.exec(q) || [])[1];
-    const kind = file && file.type !== 'svg' && !/^\s*(was|wie|warum|wieso|wer|wann|wo)\b/i.test(q) ? (file.type === 'table' ? 'table' : 'text') : intent(q), end = text => { o.onText({ text }); return { text, truncated: false }; };
+    const kind = file && file.type !== 'svg' && !/^\s*(was|wie|warum|wieso|wer|wann|wo)\b/i.test(q) ? (file.type === 'table' ? intent(q) : 'text') : intent(q), end = text => { o.onText({ text }); return { text, truncated: false }; };
+    if (file?.type === 'table') { // the attached table: understood by rules and carried out exactly, the model only helps out where it is good enough
+      const t = table(JSON.parse(file.data)); let l = understand(t, q); const wants = /sortier|lösch|losch|entfern|raus|weg|setz|spalte|zeile|summe|prozent|%|rechne|ersetz|änder|filter|markier|diagramm|bearbeit|erhöh|senk|trag|füg/i.test(q);
+      if (!l && want === 'big' && wants) { status?.('Überlegt, was zu tun ist'); l = readSteps(await run(askSteps(t, q), { max: 260, signal: o.signal })); }
+      if (l?.length) {
+        status?.('Bearbeitet die Tabelle'); await new Promise(f => setTimeout(f, 350)); const r = steps(t, l), out = [];
+        for (const a of r.answers) if (a.chart) { try { const c = barChart(t, a.chart); await tool('zeichne_bild').execute({ titel: c.title, svg: c.svg, kunde: who }); out.push(`Hier ist das Diagramm: ${c.title}.`); } catch (e) { out.push(typeof e === 'string' ? e : 'Das Diagramm hat nicht geklappt.'); } } else out.push(a);
+        if (r.changed) { const copy = /neue datei|kopie|extra datei/i.test(q); await tool('speichere_tabelle').execute({ titel: copy ? `${file.title} neu`.slice(0, 80) : file.title, ...(!copy && { id: file.id }), spalten: r.t.cols, zeilen: r.t.rows }); out.unshift('Erledigt:\n' + r.said.map(x => '- ' + x[0].toUpperCase() + x.slice(1)).join('\n')); }
+        return end([...out, ...r.bad].join('\n\n') || 'Da gab es nichts zu ändern.');
+      }
+      if (wants) return end(`Das habe ich nicht sicher verstanden, deshalb habe ich nichts geändert. Sag es zum Beispiel so:\n- sortier nach ${t.cols.at(-1)}\n- lösch alle mit …\n- neue Spalte Gesamt mit ${t.cols.find(c => /menge|anzahl/i.test(c)) || t.cols[0]} mal ${t.cols.find(euro) || t.cols.at(-1)}\n- Summe unten`);
+    }
     if (kind === 'table') {
-      status?.('Baut die Tabelle'); let old = '';
-      if (file) { const t = table(JSON.parse(file.data)); if (t) old = [t.cols, t.cols.map(() => '---'), ...t.rows.slice(0, 40)].map(r => '| ' + r.join(' | ') + ' |').join('\n'); if (t?.rows.length > 40) return end('Die Tabelle ist mir zu groß zum Umbauen. Tipp die Zellen direkt an, dann kannst du sie selbst ändern.'); }
+      status?.('Baut die Tabelle');
       const out = await run([{ role: 'system', content: `Du erstellst Tabellen und Pläne auf Deutsch. Antworte nur mit einer Markdown-Tabelle. Jede Zeile ist ein eigener Eintrag, mit sinnvollen, verschiedenen Aufgaben. Mach sie vollständig. Erfinde keine Preise und keine Namen, lass solche Zellen leer. ${about}` },
-        ...(old ? [{ role: 'user', content: 'Zeig die Tabelle' }, { role: 'assistant', content: old }, { role: 'user', content: `Ändere diese Tabelle und gib sie ganz aus: ${q}` }] : [...EX, { role: 'user', content: q + (/plan/i.test(q) ? '\n\nSpalten: Tag, Uhrzeit, Aufgabe, Wer, Status. Status ist immer „offen“.' + (/woche/i.test(q) ? ' Genau fünf Zeilen: Montag, Dienstag, Mittwoch, Donnerstag, Freitag, jeden Tag eine andere Aufgabe.' : '') : '') }])], { max: 900, signal: o.signal });
+        ...[...EX, { role: 'user', content: q + (/plan/i.test(q) ? '\n\nSpalten: Tag, Uhrzeit, Aufgabe, Wer, Status. Status ist immer „offen“.' + (/woche/i.test(q) ? ' Genau fünf Zeilen: Montag, Dienstag, Mittwoch, Donnerstag, Freitag, jeden Tag eine andere Aufgabe.' : '') : '') }]], { max: 900, signal: o.signal });
       const m = marked.lexer(out, { gfm: true }).find(x => x.type === 'table'); if (!m || !m.rows.length) return end(out || 'Das hat nicht geklappt. Schreib genauer, welche Spalten du brauchst.');
-      const t = old ? { cols: m.header.map(c => c.text), rows: m.rows.map(r => r.map(c => c.text)) } : toTable(m.header.map(c => c.text), m.rows.map(r => r.map(c => c.text)), src);
-      await tool('speichere_tabelle').execute({ titel: file ? file.title : chatName(q), id: file?.id, kunde: who, spalten: t.cols, zeilen: t.rows });
-      return end((file ? 'Ich habe die Tabelle geändert.' : 'Die Tabelle ist fertig.') + (t.blank ? ' Preise habe ich leer gelassen, weil du keine genannt hast.' : '') + ' Tipp eine Zelle an, um sie zu ändern.');
+      const t = toTable(m.header.map(c => c.text), m.rows.map(r => r.map(c => c.text)), src);
+      await tool('speichere_tabelle').execute({ titel: chatName(q), kunde: who, spalten: t.cols, zeilen: t.rows });
+      return end('Die Tabelle ist fertig.' + (t.blank ? ' Preise habe ich leer gelassen, weil du keine genannt hast.' : '') + ' Tipp eine Zelle an, um sie zu ändern.');
     }
     if (kind === 'text') {
       status?.('Schreibt den Text');
@@ -100,7 +110,7 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
       await tool('speichere_text').execute({ titel: file ? file.title : chatName(q), id: file?.id, kunde: who, inhalt: out });
       return end((file ? 'Ich habe den Text geändert.' : 'Der Text ist fertig.') + (/\[/.test(out) ? ' Füll die Stellen in [Klammern] noch aus.' : ''));
     }
-    const out = await run([{ role: 'system', content: `Du bist Juno, eine eigene KI, die direkt auf dem Gerät läuft. Antworte in der Sprache der Person, freundlich, klar und kurz, das Wichtigste zuerst. Die Person schreibt oft mit Tippfehlern. Du kennst keine aktuellen Nachrichten und Preise. Wenn du etwas nicht sicher weißt, sag das ehrlich. ${about}` },
+    const out = await run([{ role: 'system', content: `Du bist Juno, eine eigene KI, die direkt auf dem Gerät läuft. Antworte in der Sprache der Person, freundlich, klar und kurz, das Wichtigste zuerst. Die Person schreibt oft mit Tippfehlern. Du kennst keine aktuellen Nachrichten und Preise. Wenn du etwas nicht sicher weißt, sag das ehrlich. ${about}${file?.type === 'table' ? ` Die Person hat gerade die Tabelle „${file.title}“ offen. ${describe(table(JSON.parse(file.data))).slice(0, 900)}` : ''}` },
       ...past.slice(-5).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 5000 : 800) }))], { max: 900, warm: .4, on: text => text.trim() && o.onText({ text }), signal: o.signal });
     if (!out.trim()) throw { code: 'empty_completion' }; return { text: out, truncated: false };
   };
@@ -114,6 +124,17 @@ function toTable(head, rows, src) { // Markdown cells -> clean cells, money as n
   addEventListener('DOMContentLoaded', () => {
     const s = document.getElementById('shareBtn'); s.onclick = async () => { try { await navigator.share({ title: 'Juno', url: location.href.split('#')[0] }); } catch (e) { if (e.name !== 'AbortError') copy(location.href.split('#')[0], s); } };
     if (phone) { const b = document.getElementById('mode'); b.onclick = null; b.disabled = true; }
+    document.getElementById('attach').onchange = async e => {
+      const list = [...e.target.files].slice(0, 5); e.target.value = ''; if (!list.length || ctl) return; say('Liest die Datei …'); const ids = [], notes = [];
+      for (const file of list) try {
+        const r = await readFile(file), add = (type, title, data) => { if (data.length > 380000) throw 'Die Tabelle ist zu groß für Juno. Teil sie auf.'; ids.push(put({ id: newId(), k: 'file', type, title, cust: chat()?.cust || '', at: 0, data, prev: '' }).id); };
+        if (Array.isArray(r)) for (const x of r) { const { cut, ...t } = x.t; add('table', x.title, JSON.stringify(t)); notes.push(`„${x.title}“: ${t.rows.length === 1 ? '1 Zeile' : t.rows.length + ' Zeilen'}, Spalten ${t.cols.slice(0, 8).join(', ')}${t.cols.length > 8 ? ' und mehr' : ''}.${cut ? ` Die Datei hat ${cut} Zeilen, ich nehme die ersten ${t.rows.length}.` : ''}`); }
+        else { add('text', r.title, r.text); notes.push(`„${r.title}“ habe ich gelesen.`); }
+      } catch (x) { notes.push(`${file.name}: ${typeof x === 'string' ? x : 'Die Datei lässt sich nicht lesen.'}`); }
+      say(''); if (!ids.length) return say(notes.join(' '));
+      const c = chat() || put({ id: newId(), k: 'chat', title: '', at: 0, cust: '', file: '', msgs: [] }); chatId = c.id; c.title ||= get(ids[0]).title.slice(0, 40); c.file = ids[0]; c.msgs.push({ r: 'me', t: '', f: ids, src: [] }); put(c); go('chat');
+      if ($('q').value.trim()) return send(); c.msgs.push({ r: 'ai', t: `Ich habe die Datei gelesen.\n\n${notes.join('\n\n')}\n\nWas soll ich damit machen?`, f: [], src: [] }); put(c); draw(); bottom();
+    };
     if (crashed) toast(crashed === 'big' ? 'Das große Modell war zu viel für dein Gerät. Juno nutzt jetzt „Schnell“.' : 'Beim Starten ist Juno zugegangen. Schließ andere Apps und versuch es nochmal, laden musst du nicht neu.');
     navigator.serviceWorker?.register('sw.js').catch(() => {});
   });
