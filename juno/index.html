@@ -1483,7 +1483,7 @@ hot?.snapshot?.(() => ({ q: $('q').value, chatId })); hot?.ready?.(d => { if (d?
 addEventListener('claude:export', e => e.detail.setRows('#fileList', all('file').map(f => ({ Titel: f.title, Art: KIND[f.type], Kunde: get(f.cust)?.title || '', Inhalt: f.data }))));
 markMode(); go('chat');
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed. An iPhone keeps an app that was only put aside alive for days.
-const BUILD = 'd83bba715b';
+const BUILD = 'd7117dc84c';
 let checked = Date.now();
 async function update() {
   if (document.hidden || Date.now() - checked < 60000 || ctl || $('q').value.trim() || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;

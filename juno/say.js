@@ -31,7 +31,7 @@ const sounds = text => new Promise((ok, no) => { // text -> the numbers of its s
 async function say(text, v) {
   const ids = await sounds(text), big = a => BigInt64Array.from(a, BigInt), i = config.inference;
   const { output } = await session.run({ input: new ort.Tensor('int64', big(ids), [1, ids.length]), input_lengths: new ort.Tensor('int64', big([ids.length]), [1]), scales: new ort.Tensor('float32', Float32Array.from([i.noise_scale, i.length_scale * (v.pace || 1), i.noise_w]), [3]), ...(config.num_speakers > 1 && { sid: new ort.Tensor('int64', big([v.sid || 0]), [1]) }) });
-  const pcm = Float32Array.from(output.data); let peak = 0; for (const x of pcm) peak = Math.max(peak, Math.abs(x)); const g = Math.min(8, .8 / (peak || 1)); for (let n = 0; n < pcm.length; n++) pcm[n] *= g; return pcm; // every voice equally loud
+  const pcm = Float32Array.from(output.data); let peak = 0; for (const x of pcm) peak = Math.max(peak, Math.abs(x)); const g = Math.min(8, .7 / (peak || 1)); for (let n = 0; n < pcm.length; n++) pcm[n] *= g; return pcm; // every voice equally loud, with room left for the echoes added when it plays
 }
 let chain = Promise.resolve(); // one thing at a time
 onmessage = ({ data: m }) => chain = chain.then(async () => {
