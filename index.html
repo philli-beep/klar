@@ -152,6 +152,9 @@ main{flex:1;padding:12px 0 18px}
 .box:focus-within{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ink) 28%,transparent)}
 .box input,.box textarea{flex:1;min-width:0;border:0;outline:0;background:none;resize:none;padding:8px 4px 8px 12px;font-size:17px;line-height:22px;max-height:118px}
 .box ::placeholder{color:var(--muted)}
+.ai{flex:none;align-self:center;display:grid;place-items:center;width:24px;height:38px;margin-left:10px;color:var(--accent)}
+.ai svg{width:18px;height:18px}
+.ai+input{padding-left:2px}
 .time{flex:none;display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:999px;background:var(--surface);color:var(--muted);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .time.set{color:var(--ink)}
 .time svg{width:16px;height:16px;flex:none}
@@ -265,6 +268,7 @@ main{flex:1;padding:12px 0 18px}
 .confirm .ava{width:64px;height:64px;margin:8px 0 6px;font-size:26px}
 .confirm h2{font:800 26px/1.15 var(--display);overflow-wrap:anywhere}
 #cfK{font-size:14px;font-weight:600;color:var(--muted)}
+#cfT{outline:0}
 #cfD{min-height:22px;margin-bottom:14px;color:var(--muted);overflow-wrap:anywhere}
 .confirm .pill{width:100%;height:52px;font-size:17px}
 .pill.danger{background:#d70015;color:#fff}
@@ -457,7 +461,11 @@ var th=L.getItem('klar.theme');if(/^(rose|blue|green|violet|sunset|dark|night)$/
   <div class="card">
     <button type="button" class="set" id="pushSw" role="switch" aria-checked="false"><i class="ico" style="--c:#ff3b30"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2a3.8 3.8 0 0 0-3.8 3.8c0 2.4-.8 3.5-1.5 4.3h10.6c-.7-.8-1.5-1.9-1.5-4.3A3.8 3.8 0 0 0 8 2.2zM6.6 12.6a1.5 1.5 0 0 0 2.8 0"/></svg></i><span class="who">Aufs Handy</span><i class="sw"></i></button>
     <button type="button" class="set" id="mute" role="switch" aria-checked="false"><i class="ico" style="--c:#007aff"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="2.2"/><path d="M5.2 6.6h5.6"/></svg></i><span class="who">In der App</span><i class="sw"></i></button>
-    <button type="button" class="set" id="tryNote"><i class="ico" style="--c:#ff9500"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 2.8 2.8 7l4 1.6 1.6 4.4zM6.8 8.6l2.6-2.4"/></svg></i><span class="who">Ausprobieren</span><span aria-hidden="true">›</span></button>
+  </div>
+  <h2 class="sec">Ausprobieren</h2>
+  <div class="card">
+    <button type="button" class="set" id="tryNote"><i class="ico" style="--c:#ff9500"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 2.8 2.8 7l4 1.6 1.6 4.4zM6.8 8.6l2.6-2.4"/></svg></i><span class="who">Benachrichtigung</span><span aria-hidden="true">›</span></button>
+    <button type="button" class="set" id="tryAsk"><i class="ico" style="--c:#30b0c7"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.4" cy="5.4" r="2.4"/><path d="M2.4 13c.3-2.3 1.9-3.7 4-3.7s3.7 1.4 4 3.7M12.2 4.8v4M10.2 6.8h4"/></svg></i><span class="who">Anfrage</span><span aria-hidden="true">›</span></button>
   </div>
   <h2 class="sec">App</h2>
   <div class="card">
@@ -469,8 +477,8 @@ var th=L.getItem('klar.theme');if(/^(rose|blue|green|violet|sunset|dark|night)$/
   <form class="bar" id="add" autocomplete="off">
     <p class="say" id="say" role="status" hidden></p>
     <div class="box" id="box">
-      <label class="sr" for="q">Neuer Eintrag</label>
-      <input id="q" name="q" type="text" maxlength="80" placeholder="Neuer Eintrag" enterkeyhint="enter">
+      <label class="ai" for="q"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.2 1.6l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5zM12.6 9.8l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/></svg><span class="sr">Eintrag oder Nachricht an Klar</span></label>
+      <input id="q" name="q" type="text" maxlength="80" placeholder="Was steht an?" enterkeyhint="enter">
       <button type="button" class="time" id="qtBtn" aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.3 1.5"/></svg><span id="qtTxt">Uhrzeit</span></button>
       <button type="submit" class="go" id="plus" aria-label="Eintragen"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
     </div>
@@ -522,7 +530,7 @@ var th=L.getItem('klar.theme');if(/^(rose|blue|green|violet|sunset|dark|night)$/
     <div class="ava" id="cfAva" aria-hidden="true"></div>
     <svg id="cfOk" viewBox="0 0 24 24" aria-hidden="true"><circle pathLength="1" cx="12" cy="12" r="10"/><path pathLength="1" d="M7.4 12.4l3.1 3.1 6.1-6.4"/></svg>
     <p id="cfK" aria-live="polite"></p>
-    <h2 id="cfT"></h2>
+    <h2 id="cfT" tabindex="-1" autofocus></h2>
     <p id="cfD"></p>
     <div class="card" id="cfRows"></div>
     <button type="button" class="pill primary" id="cfYes"></button>
@@ -969,22 +977,31 @@ function party() { // petals when a day is completely done
 
 // ---- the planner: fixed rules on this phone, see rules()
 // What the planner may see and touch: open leftovers, the next 30 days, and the selected day.
-function context() {
+function context(day) {
   const t = today();
-  return items.filter(i => i.date === sel || (i.date >= t && i.date <= addDays(t, 30)) || (!i.done && i.date < t))
+  return items.filter(i => i.date === day || (i.date >= t && i.date <= addDays(t, 30)) || (!i.done && i.date < t))
     .sort((a, b) => a.date + order(a) < b.date + order(b) ? -1 : 1).slice(0, 80);
 }
-const ask = (cmd, text) => { const known = context(); return cleanReply(rules(cmd, text, known, sel, new Date()), known); };
+const ask = (cmd, text, day = sel) => { const known = context(day); return cleanReply(rules(cmd, text, known, day, new Date()), known); };
 const isNew = a => !items.some(i => i.date === a.date && i.time === a.time && i.title.toLowerCase() === a.title.toLowerCase());
 const differs = c => { const i = find(c.id); return i && core(i) !== core(c); };
-// What a planner result would do, one line each, so Klar can ask before doing it.
+// What a planner result would do, as [when, what] pairs, so Klar can ask before doing it.
 function preview(r) {
   const t = today(), at = i => `${dayName(i.date, t)} ${i.time || 'ohne Zeit'}`;
   return [
-    ...r.add.filter(isNew).sort((a, b) => a.date + (a.time || '~') < b.date + (b.time || '~') ? -1 : 1).map(a => `${at(a)}: ${a.title}`),
-    ...r.change.filter(differs).map(c => `${c.title}: ${at(c)}`),
-    ...r.remove.filter(find).map(id => `${find(id).title} löschen`),
+    ...r.add.filter(isNew).sort((a, b) => a.date + (a.time || '~') < b.date + (b.time || '~') ? -1 : 1).map(a => [at(a), a.title]),
+    ...r.change.filter(differs).map(c => [at(c), c.title]),
+    ...r.remove.filter(find).map(id => ['löschen', find(id).title]),
   ];
+}
+// Klar asks the way a payment is approved: what it would do, one big yes, then a tick. The chat and the entry bar both ask like this.
+function approve(r, onDone, onNo) {
+  const lines = preview(r), adds = r.add.filter(isNew), one = lines.length === 1 && (adds[0] || r.change.find(differs));
+  if (!lines.length) return onDone(null); // nothing left to do, for instance when it was entered in the meantime
+  confirmSheet({ ava: 'K', kicker: adds.length ? 'Klar will eintragen' : 'Klar will ändern', yes: adds.length ? 'Eintragen' : 'Ändern', no: 'Abbrechen', done: adds.length ? 'Steht in deinem Plan' : 'Geändert',
+    title: one ? one.title : `${lines.length} ${adds.length === lines.length ? 'Einträge' : 'Änderungen'}`,
+    rows: one ? [['Tag', fmt(one.date, { weekday: 'long', day: 'numeric', month: 'long' })], ['Uhrzeit', !one.time ? 'ohne Zeit' : one.min ? `${one.time} bis ${hm((mins(one.time) + one.min) % 1440)}` : one.time]] : lines,
+    onYes: async () => { onDone(apply(r)); return true; }, onNo });
 }
 function apply(r) {
   const before = items.map(i => ({ ...i })), hit = new Set(), n = [0, 0, 0];
@@ -1014,19 +1031,18 @@ function chat(cmd, label) {
   msg('me', text);
   const r = ask(cmd, cmd ? '' : text), lines = preview(r);
   if (!lines.length) return msg('klar', r.note || 'Das habe ich nicht verstanden. Schreib zum Beispiel „morgen 16 Uhr Training“.');
-  const b = msg('klar', (r.add.length ? 'Soll ich das so eintragen?' : 'Soll ich das so ändern?') + '\n' + lines.join('\n'));
-  const yn = el('div', 'yn'), yes = el('button', 'pill primary', 'Ja'), no = el('button', 'pill', 'Nein');
-  yes.type = no.type = 'button';
-  yes.onclick = () => {
+  const b = msg('klar', (r.add.length ? 'Soll ich das so eintragen?' : 'Soll ich das so ändern?') + '\n' + lines.map(l => l.join(': ')).join('\n'));
+  const yn = el('div', 'yn'), go = el('button', 'pill primary', 'Bestätigen');
+  go.type = 'button'; yn.append(go); b.append(yn);
+  go.onclick = () => approve(r, done => { // the yes is given on the approval screen; the button brings that screen back after "Später"
     yn.remove();
-    const done = apply(r), m = msg('klar', done ? 'Erledigt.' : 'Das ist schon so eingetragen.');
+    const m = msg('klar', done ? 'Erledigt.' : 'Das ist schon so eingetragen.');
     if (!done) return;
     const back = el('div', 'yn'), u = el('button', 'pill', 'Rückgängig');
     u.type = 'button'; u.onclick = () => { back.remove(); done.undo(); msg('klar', 'Zurückgenommen.'); };
     back.append(u); m.append(back);
-  };
-  no.onclick = () => { yn.remove(); msg('klar', 'Okay, ich ändere nichts.'); };
-  yn.append(yes, no); b.append(yn);
+  }, () => { yn.remove(); msg('klar', 'Okay, ich ändere nichts.'); });
+  go.click();
   b.scrollIntoView({ block: 'end', behavior: reduce ? 'auto' : 'smooth' });
 }
 
@@ -1096,11 +1112,32 @@ function setTime(v) { // from the wheel: for the entry being changed, otherwise 
 }
 
 // ---- wiring
+// The bar understands what the chat understands. A plain entry goes in as typed; whatever Klar has to work out (a day, a time, several entries)
+// it asks about first; a question is answered in the chat.
+// shortcut: a title that starts like a question ("was", "wie", "ist" …) is answered instead of entered; picking a time enters it as typed. Give titles their own switch if this gets in the way.
 $('add').onsubmit = e => {
   e.preventDefault();
-  const it = norm({ id: newId(), title: $('q').value, date: $('v-cal').hidden ? sel : calDay, time: pickT }); // on the Calendar screen it lands on the day picked there
-  if (!it) { const b = $('box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); say('Schreib erst, was ansteht.'); return $('q').focus(); }
-  items.push(it); save(); $('q').value = pickT = ''; showTime(); say(''); render();
+  const onCal = !$('v-cal').hidden, day = onCal ? calDay : sel, text = $('q').value.trim().replace(/\s+/g, ' ');
+  const clear = () => { $('q').value = pickT = ''; showTime(); say(''); };
+  const r = text && !pickT ? ask('', text, day) : null, n = r ? preview(r).length : 0;
+  if (!r || (n === 1 && r.add.length === 1 && r.add[0].date === day && r.add[0].title.toLowerCase() === text.toLowerCase())) { // written by hand: exactly as typed
+    const it = norm({ id: newId(), title: text, date: day, time: pickT });
+    if (!it) { const b = $('box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); say('Schreib erst, was ansteht.'); return $('q').focus(); }
+    items.push(it); save(); clear(); render();
+    return;
+  }
+  if (n) {
+    const dates = [...r.add.filter(isNew), ...r.change.filter(differs)].map(i => i.date).sort();
+    return approve(r, done => {
+      clear();
+      if (!done) return;
+      toast(done.text, 'Rückgängig', done.undo);
+      if (onCal && !dates.includes(calDay)) { calDay = dates[0]; calM = calDay.slice(0, 8) + '01'; drawCal(); } // show the day it landed on, as Plan does
+    });
+  }
+  if (r.add.length) return say('Das steht schon so drin.');
+  if (!r.note) return say('Das habe ich nicht verstanden. Schreib zum Beispiel „morgen 16 Uhr Training“.');
+  clear(); tab('klar'); msg('me', text); msg('klar', r.note); // a question: Klar answers in the chat
 };
 $('q').oninput = () => say('');
 $('qtBtn').onclick = () => { editing = ''; openTime(pickT); };
@@ -1153,6 +1190,8 @@ const showMute = () => $('mute').setAttribute('aria-checked', !muted);
 $('mute').onclick = () => { muted = !muted; store.set('klar.alerts', muted ? 'off' : 'on'); showMute(); render(); };
 const url = location.origin + location.pathname, copyLink = () => navigator.clipboard?.writeText(url).then(() => toast('Link kopiert.'), () => toast(url));
 $('share').onclick = () => navigator.share ? navigator.share({ title: 'Klar', text: 'Klar, der Tagesplaner als App', url }).catch(() => {}) : copyLink();
+$('tryAsk').onclick = () => confirmSheet({ ava: 'A', kicker: 'Beispiel: Alex will mit dir', title: 'Kino', yes: 'Annehmen', no: 'Ablehnen', done: 'Nur ein Beispiel, eingetragen ist nichts',
+  rows: [['Von', 'Alex'], ['Tag', fmt(addDays(today(), 1), { weekday: 'long', day: 'numeric', month: 'long' })], ['Uhrzeit', '18:00 bis 20:00']], onYes: async () => true }); // what a request from a friend looks like, without a second account
 $('pc').onclick = () => confirmSheet({ title: 'Am Computer', detail: `Öffne ${location.host + location.pathname} und melde dich mit derselben E-Mail an.`, yes: 'Link kopieren', no: 'Schließen', onYes: copyLink });
 // ---- notifications from the phone itself, also while the app is closed: the server sends them, this device only signs up
 const VAPID = 'BMEw5CBeQMb_NIeZMAw68E6UYAKt3z_5tkNUkGaXAvtNNf2hH-mU071fd18mjx7ga09QAlHE2_7fMAAisFvnoRg'; // the public half of the server's signing key
@@ -1194,7 +1233,7 @@ $('tryNote').onclick = async () => { // the reminder of the evening before, sent
 };
 
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed
-const BUILD = '56657b3d93';
+const BUILD = '4275159d94';
 let checked = Date.now();
 async function update() {
   if (Date.now() - checked < 300000 || document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=date]),textarea')].some(f => f.value)) return;
@@ -1241,7 +1280,7 @@ $('authForm').onsubmit = async e => {
 function signedIn(user) {
   uid = user.id; loadCache(); sel = today(); stripStart = '';
   $('auth').hidden = true; $('accName').textContent = user.user_metadata?.name || ''; $('accMail').textContent = user.email; $('accAva').textContent = (user.user_metadata?.name || user.email)[0];
-  tab('klar'); render('init'); refresh(); // the app opens on the chat with Klar
+  tab('plan'); render('init'); refresh();
   pushSub().then(s => s && pushOn()).catch(() => {}).then(showPush); // a device that allowed notifications now belongs to this account
 }
 function signedOut() {
