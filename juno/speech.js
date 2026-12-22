@@ -23,24 +23,43 @@ function numWords(t) { // every number in a text; a long row of digits (a phone 
 }
 // </logic8>
 const Speech = (() => {
-  let ctx = null, cur = null, meter = null, w = null, eng = '', why = '', late1 = 0, ready = '', loading = '', seq = 0, run = 0, mic = null, tape = null, tick = 0, ears = 0, cutNow = false, said = false, floor = .004; const jobs = new Map(), notes = new Set();
+  let ctx = null, cur = null, meter = null, w = null, eng = '', why = '', late1 = 0, busy = false, stored = null, ready = '', seq = 0, run = 0, mic = null, tape = null, tick = 0, ears = 0, cutNow = false, said = false, floor = .004; const jobs = new Map(), notes = new Set();
   const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('too slow')), ms))]);
   const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch {} }; // as 'playback' it also sounds while the phone's ringer is switched off; 'auto' while the microphone is open
   function unlock() { // a phone lets sound start only from a tap, so every tap that leads to speaking comes through here
     try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); if (!meter) { meter = ctx.createAnalyser(); meter.fftSize = 256; meter.connect(ctx.destination); } } catch {}
   }
-  // a voice ({ at: its model, sid, pace, keep: all small models Juno offers; st: its style, for a natural voice }) is loaded once and then kept on the device. note gets the part that is loaded, then true or false.
-  // A natural voice is large: where it is slower than speech itself, or the page died the last time it was put into memory, it is not used (why() says which) and the caller takes a small one.
-  const TRY = 'juno.voiceTry', drop = () => { clearTimeout(late1); w?.terminate(); w = null; ready = loading = ''; for (const j of jobs.values()) j.no(Error('voice stopped')); jobs.clear(); };
-  function fetchVoice(v, note) {
-    if (note) notes.add(note); const tell = x => { for (const n of notes) n(x); if (x === true || x === false) notes.clear(); }, e = v.st ? 'st' : 'p';
-    if (ready === v.at) return tell(true); if (loading === v.at) return; if (w && eng !== e) drop(); // the other engine gives its memory back first
-    if (v.st && localStorage.getItem(TRY)) { why = 'crash'; return tell(false); }
-    try {
-      if (!w) { eng = e; w = new Worker('say.js?v=5' + (v.st ? '&e=st' : '')); w.onerror = () => { const k = loading; why = 'load'; localStorage.removeItem(TRY); w.terminate(); w = null; ready = loading = ''; for (const j of jobs.values()) j.no(Error('voice stopped')); jobs.clear(); if (k) tell(false); };
-        w.onmessage = ({ data: m }) => { if (m.type === 'progress') { if (m.risky) { localStorage.setItem(TRY, '1'); late1 = setTimeout(() => { if (!loading) return; why = 'slow'; localStorage.removeItem(TRY); drop(); tell(false); }, 120000); } return tell(m.part); } clearTimeout(late1); if (m.type === 'ready') { localStorage.removeItem(TRY); if (m.rtf > 1) { why = 'slow'; drop(); return tell(false); } ready = m.at; if (loading === m.at) loading = ''; return loading ? undefined : tell(true); } if (m.load) { why = 'load'; localStorage.removeItem(TRY); loading = ''; return tell(false); } const j = jobs.get(m.id); jobs.delete(m.id); m.type === 'sound' ? j?.ok({ pcm: m.pcm, rate: m.rate }) : j?.no(Error(m.message)); }; }
-      ready = ''; loading = v.at; w.postMessage({ type: 'load', at: v.at, keep: v.keep, style: v.st });
-    } catch { loading = ''; tell(false); }
+  // A voice is { at: its model, sid, pace, keep: all small models Juno offers } or, for a natural one, { at, st: its style, small: the small voice of the same kind }. It is loaded once and then kept on the device.
+  // A natural voice is large. While its files are fetched the small voice already speaks. Where it is slower than speech itself, or the page died the last time it was put into memory, it is not used (why() says which) and the caller keeps the small one.
+  const TRY = 'juno.voiceTry', HERE = 'juno.voiceBigHas', drop = () => { clearTimeout(late1); w?.terminate(); w = null; ready = ''; for (const j of jobs.values()) j.no(Error('voice stopped')); jobs.clear(); };
+  function load(v, step) { // one worker runs one engine; resolves with whether v is ready to speak
+    return new Promise(done => {
+      const e = v.st ? 'st' : 'p'; if (ready === v.at) return done(true); if (w && eng !== e) drop(); // the other engine gives its memory back first
+      if (v.st && localStorage.getItem(TRY)) { why = 'crash'; return done(false); }
+      const fail = y => { why = y; localStorage.removeItem(TRY); drop(); done(false); };
+      try {
+        if (!w) { eng = e; w = new Worker('say.js?v=6' + (v.st ? '&e=st' : '')); } w.onerror = () => fail('load');
+        w.onmessage = ({ data: m }) => {
+          if (m.type === 'progress') { if (m.risky) { localStorage.setItem(TRY, '1'); late1 = setTimeout(() => fail('slow'), 120000); } return step(m.part); } // two minutes to get into memory and say a first sentence, or the device is too slow for it
+          if (m.type === 'stored') return stored?.(m);
+          if (m.type === 'ready') { clearTimeout(late1); localStorage.removeItem(TRY); if (m.rtf > 1) return fail('slow'); ready = m.at; return done(true); }
+          if (m.load) return fail('load'); const j = jobs.get(m.id); jobs.delete(m.id); m.type === 'sound' ? j?.ok({ pcm: m.pcm, rate: m.rate }) : j?.no(Error(m.message));
+        };
+        ready = ''; w.postMessage({ type: 'load', at: v.at, keep: v.keep, style: v.st });
+      } catch { fail('load'); }
+    });
+  }
+  const bring = step => new Promise(done => { stored = m => { if (m.done || m.fail) { stored = null; done(!!m.done); } else step(m.part); }; w.postMessage({ type: 'store' }); }); // the running worker fetches the natural voice's files
+  function fetchVoice(v, note) { // note gets the part that is loaded, then true or false
+    if (note) notes.add(note); const tell = x => { for (const n of notes) n(x); if (x === true || x === false) notes.clear(); };
+    if (ready === v.at) return tell(true); if (busy) return; busy = true;
+    (async () => {
+      if (v.st && !localStorage.getItem(HERE) && await load(v.small, p => tell(p * .1))) {
+        if (await bring(p => tell(.1 + p * .8))) localStorage.setItem(HERE, '1');
+        while (jobs.size || cur) await new Promise(f => setTimeout(f, 400)); // the natural voice takes over between two sentences, not in one
+      }
+      const ok = await load(v, p => tell(v.st ? Math.max(.9, p) : p)); busy = false; tell(ok);
+    })();
   }
   // text -> sound; throws where this device cannot do it, and the caller takes the phone's own voice
   async function make(text, v) {

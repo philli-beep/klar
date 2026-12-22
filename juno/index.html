@@ -523,7 +523,7 @@ body{background:var(--page)}
 .newM b::after{content:"";display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:#0a84ff}
 #mailTop{display:flex;align-items:center;gap:10px;padding-bottom:14px}#mailTop p{flex:1;min-width:0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
 .mBody{max-height:44vh;overflow:auto;padding:14px 16px;border-radius:18px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5}
-#voL{flex-wrap:wrap}#voL button{flex:1 0 30%}#voGo{margin-bottom:10px}#brainKey{display:grid;gap:10px;margin-top:18px}#brainKey[hidden]{display:none}#brainKey h3{font-size:16px;margin:0}#brainKey ol{margin:0;padding-left:20px}#brainKey .hint{margin-bottom:0}#brainKey a{color:inherit;text-decoration:underline}#brainMsg:empty{display:none}#mForm,#mBoxOn{display:grid;gap:10px}#mBoxOn[hidden],#mForm[hidden]{display:none}#mTip,#mMsg,.hint{font-size:14px;color:var(--muted)}#mMsg:empty{display:none}
+#voGo{margin-bottom:10px}#brainKey{display:grid;gap:10px;margin-top:18px}#brainKey[hidden]{display:none}#brainKey h3{font-size:16px;margin:0}#brainKey ol{margin:0;padding-left:20px}#brainKey .hint{margin-bottom:0}#brainKey a{color:inherit;text-decoration:underline}#brainMsg:empty{display:none}#mForm,#mBoxOn{display:grid;gap:10px}#mBoxOn[hidden],#mForm[hidden]{display:none}#mTip,#mMsg,.hint{font-size:14px;color:var(--muted)}#mMsg:empty{display:none}
 #cfD{white-space:pre-line;max-height:46vh;overflow:auto}
 #brainNo:has(+#brainBox:not([hidden])){display:none}
 #kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px}@media (min-width:700px){#kpis{grid-template-columns:repeat(4,1fr)}}
@@ -675,13 +675,13 @@ body{background:var(--page)}
   </div>
   <div data-page="voice" hidden>
   <div class="seg" id="voL"></div>
-  <p class="hint">Tipp eine Stimme an, dann hörst du sie sofort. „Frau“ und „Mann“ sind die natürlichen Stimmen (einmal etwa 400 MB), die anderen sind klein (20 bis 60 MB). Alle laufen auf deinem Gerät. Du kannst auch sagen: „Sprich als Mann“.</p><button type="button" class="pill primary" id="voGo" hidden>Junos Stimme laden</button><p class="hint" id="voP" role="status"></p>
+  <p class="hint">Tipp eine Stimme an, dann hörst du sie sofort. Die natürliche Stimme wird einmal geladen (etwa 400 MB) und läuft dann auf deinem Gerät. Bis sie da ist, spricht eine kleinere. Du kannst auch sagen: „Sprich als Mann“.</p><button type="button" class="pill primary" id="voGo" hidden>Junos Stimme laden</button><p class="hint" id="voP" role="status"></p>
   </div>
   <div data-page="lock" hidden><div id="lockBox" hidden>
   <div class="card"><button type="button" class="set" role="switch" id="lockSw" aria-checked="false"><span class="who">Nur mit Face ID öffnen<small>Oder mit dem Schutz deines Geräts</small></span><i class="sw"></i></button></div></div>
   </div>
   <div data-page="info" hidden>
-  <p class="none">Juno ist eine eigene App ohne Claude. Die Antworten entstehen auf deinem Gerät, außer du schaltest das Online-Gehirn ein. Bei Wissensfragen sucht Juno mit deinen Stichwörtern bei Wikipedia, beim Wetter mit dem Ort bei Open-Meteo. Chats, Dateien und Kunden werden in deinem Konto online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License). Die Stimmen entstehen auf deinem Gerät: die natürlichen Stimmen sind Supertonic 3 von Supertone (OpenRAIL-M), die kleinen sind Piper mit den Stimmen von Kerstin und Thorsten Müller (CC0) sowie Eva K und Karlsson (M-AILABS Speech Dataset), beides auf ONNX Runtime (MIT), die Aussprache macht eSpeak NG (GPL 3) als eigenes Programm.</p>
+  <p class="none">Juno ist eine eigene App ohne Claude. Die Antworten entstehen auf deinem Gerät, außer du schaltest das Online-Gehirn ein. Bei Wissensfragen sucht Juno mit deinen Stichwörtern bei Wikipedia, beim Wetter mit dem Ort bei Open-Meteo. Chats, Dateien und Kunden werden in deinem Konto online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License). Die Stimmen entstehen auf deinem Gerät: die natürlichen Stimmen sind Supertonic 3 von Supertone (OpenRAIL-M), die kleinen sind Piper mit den Stimmen von Kerstin und Thorsten Müller (CC0), beides auf ONNX Runtime (MIT), die Aussprache macht eSpeak NG (GPL 3) als eigenes Programm.</p>
   <p class="none" id="ver"></p>
   </div>
 </div></section>
@@ -788,8 +788,8 @@ body{background:var(--page)}
 <script src="words.js?v=1"></script>
 <script src="skills.js?v=7"></script>
 <script src="sales.js?v=1"></script>
-<script src="speech.js?v=5"></script>
-<script src="voice.js?v=11"></script>
+<script src="speech.js?v=6"></script>
+<script src="voice.js?v=12"></script>
 <script src="outlook.js?v=2"></script>
 <script src="mail.js?v=6"></script>
 <script src="local.js?v=19"></script>
@@ -1073,7 +1073,7 @@ function writer(box) {
 let pin = false; // right after sending, the new question is kept in place while the keyboard closes
 const bottom = () => $('sc').scrollTo({ top: $('sc').scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
 let setPg = '';
-const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => ({ w1: 'Frau 2', w2: 'Frau 3', sm: 'Mann', m1: 'Mann 2', m2: 'Mann 3' })[local.get('voice')] || 'Frau', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
+const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => local.get('voice') === 'sm' ? 'Mann' : 'Frau', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
 function setting(p) { // the list of settings, or one of its pages
   setPg = p; $('setList').hidden = !!p; for (const x of document.querySelectorAll('[data-page]')) x.hidden = x.dataset.page !== p; if (p === 'brain') window.JUNO_BRAIN?.look(); // asks the server again, a key may just have been typed in on another device
   for (const k in state) $('st-' + k).textContent = state[k](); document.querySelector('[data-set="lock"]').hidden = $('lockBox').hidden;
@@ -1483,7 +1483,7 @@ hot?.snapshot?.(() => ({ q: $('q').value, chatId })); hot?.ready?.(d => { if (d?
 addEventListener('claude:export', e => e.detail.setRows('#fileList', all('file').map(f => ({ Titel: f.title, Art: KIND[f.type], Kunde: get(f.cust)?.title || '', Inhalt: f.data }))));
 markMode(); go('chat');
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed. An iPhone keeps an app that was only put aside alive for days.
-const BUILD = 'e2de9e2837';
+const BUILD = '0ddcf42d56';
 let checked = Date.now();
 async function update(back) { // back: someone just came back to Juno
   const talk = $('voice').open; // the talk screen stays open for hours on a phone: a new version is taken on coming back or when it closes, never in the middle of a talk
