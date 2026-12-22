@@ -674,14 +674,14 @@ body{background:var(--page)}
   <div class="seg"><button type="button" id="lookL">Hell</button><button type="button" id="lookD">Dunkel</button></div>
   </div>
   <div data-page="voice" hidden>
-  <div class="seg"><button type="button" id="voF">Frau</button><button type="button" id="voM">Mann</button><button type="button" id="voR">Mechanisch</button></div>
-  <p class="hint">Beim Antippen hörst du eine Probe. Frau ist Junos ruhige Stimme mit etwas Raumklang, wie eine KI aus dem Kontrollraum. Frau und Mann werden einmal geladen. „Mechanisch“ ist die Roboterstimme. Du kannst auch sagen: „Sprich als Mann“.</p><p class="hint" id="voP" role="status"></p>
+  <div class="seg"><button type="button" id="voF">Frau</button><button type="button" id="voM">Mann</button></div>
+  <p class="hint">Beim Antippen hörst du eine Probe. Beide Stimmen werden zusammen einmal geladen und laufen dann auf deinem Gerät. Du kannst auch sagen: „Sprich als Mann“.</p><p class="hint" id="voP" role="status"></p>
   </div>
   <div data-page="lock" hidden><div id="lockBox" hidden>
   <div class="card"><button type="button" class="set" role="switch" id="lockSw" aria-checked="false"><span class="who">Nur mit Face ID öffnen<small>Oder mit dem Schutz deines Geräts</small></span><i class="sw"></i></button></div></div>
   </div>
   <div data-page="info" hidden>
-  <p class="none">Juno ist eine eigene App ohne Claude. Die Antworten entstehen auf deinem Gerät, außer du schaltest das Online-Gehirn ein. Bei Wissensfragen sucht Juno mit deinen Stichwörtern bei Wikipedia, beim Wetter mit dem Ort bei Open-Meteo. Chats, Dateien und Kunden werden in deinem Konto online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License). Die Stimmen entstehen auf deinem Gerät: Piper mit der Stimme von Thorsten Müller (CC0) und einer Sprecherin aus dem Datensatz Multilingual LibriSpeech (CC BY 4.0) auf ONNX Runtime (MIT), die Aussprache macht eSpeak NG (GPL 3) als eigenes Programm, die mechanische Stimme ist SVOX Pico (Apache 2.0).</p>
+  <p class="none">Juno ist eine eigene App ohne Claude. Die Antworten entstehen auf deinem Gerät, außer du schaltest das Online-Gehirn ein. Bei Wissensfragen sucht Juno mit deinen Stichwörtern bei Wikipedia, beim Wetter mit dem Ort bei Open-Meteo. Chats, Dateien und Kunden werden in deinem Konto online gespeichert. Juno macht Fehler, prüf alles Wichtige. Modelle: LFM von Liquid AI (LFM Open License). Die Stimmen entstehen auf deinem Gerät: Piper mit einer Sprecherin und einem Sprecher aus dem Datensatz Multilingual LibriSpeech (CC BY 4.0) auf ONNX Runtime (MIT), die Aussprache macht eSpeak NG (GPL 3) als eigenes Programm.</p>
   <p class="none" id="ver"></p>
   </div>
 </div></section>
@@ -788,8 +788,8 @@ body{background:var(--page)}
 <script src="words.js?v=1"></script>
 <script src="skills.js?v=7"></script>
 <script src="sales.js?v=1"></script>
-<script src="speech.js?v=2"></script>
-<script src="voice.js?v=8"></script>
+<script src="speech.js?v=3"></script>
+<script src="voice.js?v=9"></script>
 <script src="outlook.js?v=2"></script>
 <script src="mail.js?v=6"></script>
 <script src="local.js?v=19"></script>
@@ -1073,7 +1073,7 @@ function writer(box) {
 let pin = false; // right after sending, the new question is kept in place while the keyboard closes
 const bottom = () => $('sc').scrollTo({ top: $('sc').scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
 let setPg = '';
-const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => ({ m: 'Mann', r: 'Mechanisch' })[local.get('voice')] || 'Frau', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
+const state = { mail: () => JunoMail.box() ? 'Verbunden' : 'Nicht verbunden', brain: () => $('brainBox').hidden ? 'Aus' : $('brainSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus', voice: () => local.get('voice') === 'm' ? 'Mann' : 'Frau', look: () => root.classList.contains('dark') ? 'Dunkel' : 'Hell', lock: () => $('lockSw').getAttribute('aria-checked') === 'true' ? 'An' : 'Aus' };
 function setting(p) { // the list of settings, or one of its pages
   setPg = p; $('setList').hidden = !!p; for (const x of document.querySelectorAll('[data-page]')) x.hidden = x.dataset.page !== p; if (p === 'brain') window.JUNO_BRAIN?.look(); // asks the server again, a key may just have been typed in on another device
   for (const k in state) $('st-' + k).textContent = state[k](); document.querySelector('[data-set="lock"]').hidden = $('lockBox').hidden;
@@ -1483,7 +1483,7 @@ hot?.snapshot?.(() => ({ q: $('q').value, chatId })); hot?.ready?.(d => { if (d?
 addEventListener('claude:export', e => e.detail.setRows('#fileList', all('file').map(f => ({ Titel: f.title, Art: KIND[f.type], Kunde: get(f.cust)?.title || '', Inhalt: f.data }))));
 markMode(); go('chat');
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed. An iPhone keeps an app that was only put aside alive for days.
-const BUILD = 'a801932498';
+const BUILD = 'b9db909e50';
 let checked = Date.now();
 async function update() {
   if (document.hidden || Date.now() - checked < 60000 || ctl || $('q').value.trim() || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;
