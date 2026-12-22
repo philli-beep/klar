@@ -63,8 +63,8 @@ const Voice = (() => {
   const bits = t => (t.match(/[^.!?]+[.!?]*\s*/g) || [t]).flatMap(x => x.length > 100 ? x.split(/(?<=[,;:])\s+/).map((y, i, a) => i < a.length - 1 ? y + ' ' : y) : [x]).reduce((l, x) => { if (l.length && (l.at(-1) + x).length < (l.length === 1 ? 90 : 160)) l[l.length - 1] += x; else l.push(x); return l; }, []).map(x => x.trim()).filter(Boolean); // short pieces, the first one shortest: long ones stop half way in some browsers, and a short start is heard sooner
   const hush = () => { syn?.cancel(); Speech.stop(); };
   function speak(t) {
-    if (!t) return set('idle'); spoken = t; const l = bits(t), k = kind(); let own = Speech.has(); if (!syn && !own) { $('vT').textContent = t; return set('idle'); } // Juno's own voice where it is loaded, the phone's otherwise
-    hush(); syn?.resume?.(); set('speak'); const p = pickVoice(syn?.getVoices() || [], k), my = keep = {}, made = [], job = i => made[i] ||= Speech.make(l[i], k); let n = 0, began = own;
+    if (!t) return set('idle'); spoken = t; const l = bits(t), k = kind(), vo = voice(); let own = Speech.has(vo); if (!own && local.get('voiceGo') === '1') Speech.fetch(spec(vo), note); if (!syn && !own) { $('vT').textContent = t; return set('idle'); } // Juno's own voice where it is loaded, the phone's otherwise
+    hush(); syn?.resume?.(); set('speak'); const p = pickVoice(syn?.getVoices() || [], k), my = keep = {}, made = [], job = i => made[i] ||= Speech.make(l[i], spec(vo)); let n = 0, began = own;
     const next = async () => {
       if (!on || keep !== my) return; if (n >= l.length) { $('vT').textContent = ''; Speech.stop(); return document.querySelector('dialog:modal:not(#voice)') || mute || !canHear() || !$('vF').hidden ? set('idle') : setTimeout(() => on && keep === my && mode === 'speak' && listen(), 350); } // a moment of quiet, so Juno does not hear itself
       if (own) {
@@ -80,10 +80,10 @@ const Voice = (() => {
   }
   // a human voice is a download of its own: offered once when talking starts, and whenever one is picked in the settings
   const note = v => { const t = v === true ? '' : v === false ? 'Die Stimme ließ sich nicht laden' : `Stimme lädt … ${Math.round(v * 100)} %`; if (on && mode !== 'think' && mode !== 'speak') $('vS').textContent = t || (mute ? 'Stumm' : TEXT[mode]); $('voP').textContent = v === true ? 'Die Stimme ist geladen.' : t; };
-  const HAS = 'voiceHas.w', LOAD = 'Einmal etwa 100 MB, am besten im WLAN. Danach klingt Juno wie ein Mensch, auf jedem Gerät gleich. Bis dahin spricht die Stimme deines Geräts.';
+  const LOAD = 'Je Stimme einmal etwa 80 MB, am besten im WLAN. Danach spricht Juno mit seiner eigenen Stimme, auf jedem Gerät gleich. Bis dahin spricht die Stimme deines Geräts.';
   function prepare(then) {
-    Speech.unlock(); if (Speech.has() || local.get(HAS) === '1') { Speech.fetch(note); return then(); }
-    if (local.get('voiceAsk') === '1') return then(); local.set('voiceAsk', '1'); $('cf').addEventListener('close', then, { once: true }); ask('Menschliche Stimme laden?', LOAD, () => { local.set(HAS, '1'); Speech.fetch(note); }, 'Laden'); // agreed once, it is fetched again by itself should the download break off
+    const vo = voice(); Speech.unlock(); if (Speech.has(vo) || local.get('voiceGo') === '1') { Speech.fetch(spec(vo), note); return then(); }
+    if (local.get('voiceAsk') === '1') return then(); local.set('voiceAsk', '1'); $('cf').addEventListener('close', then, { once: true }); ask('Menschliche Stimme laden?', LOAD, () => { local.set('voiceGo', '1'); Speech.fetch(spec(vo), note); picked(); }, 'Laden'); // agreed once, a voice is fetched by itself whenever it is needed
   }
   let again = '';
   function tap() { if (moved > 12) { moved = 0; return; } Speech.unlock(); if (mute) return setMute(false); if (again && mode === 'idle') { const t = again; again = ''; return speak(t); } if (mode === 'listen') { if (heard) act(heard); else if (!(ear && Speech.cut())) { stopRec(); Speech.deaf(); set('idle'); } } else if (mode === 'think') { run++; turn++; ctl?.abort(); set(Speech.open() ? 'listen' : 'idle'); } else { keep = null; hush(); listen(); } }
@@ -106,14 +106,14 @@ const Voice = (() => {
     g.globalAlpha = 1;
   }
   function setMute(m) { mute = m; $('vM').setAttribute('aria-pressed', m); $('vM').setAttribute('aria-label', m ? 'Mikrofon einschalten' : 'Mikrofon stumm schalten'); if (m) { Speech.deaf(); if (mode === 'listen') { stopRec(); $('vT').textContent = ''; set('idle'); } } else if (mode === 'idle') listen(); if (mode === 'idle') set('idle'); }
-  const sample1 = () => { // what the picked voice sounds like; a human voice is offered for loading first
-    const T = 'Hallo, ich bin Juno. So klinge ich.', k = kind(), my = keep = {}; Speech.unlock(); hush(); keep = my;
-    const own = () => keep === my && kind() === k && Speech.make(T, k).then(a => keep === my && Speech.play(a)).catch(() => keep === my && phone(T)).finally(() => keep === my && Speech.stop());
-    if (Speech.has()) return void own(); const got = v => { note(v); if (v === true && kind() === k && !on && setPg === 'voice') { hush(); keep = my; own(); } }; // the sample follows once the voice has arrived, if its page is still open
-    if (local.get(HAS) === '1') return Speech.fetch(got); phone(T); if (!on) ask('Menschliche Stimme laden?', LOAD, () => { local.set(HAS, '1'); $('voP').textContent = 'Stimme lädt …'; Speech.fetch(got); }, 'Laden');
+  const sample1 = () => { // what the picked voice sounds like: a recording, there at once, nothing to load
+    const vo = voice(), my = keep = {}; Speech.unlock(); hush(); keep = my; Speech.sample(`voices/${vo.id}.m4a`).catch(() => {}); if (local.get('voiceGo') === '1') Speech.fetch(spec(vo), note); // the voice itself is fetched meanwhile, so it is ready for the next talk
   };
   const phone = T => { if (!syn) return toast('Dieses Gerät kann nicht vorlesen.'); const p = pickVoice(syn.getVoices(), kind()), u = keep = new SpeechSynthesisUtterance(T); hush(); u.lang = 'de-DE'; u.voice = p.voice; u.pitch = p.pitch; u.rate = p.rate; syn.speak(u); };
-  const KINDS = [['voF', 'w'], ['voM', 'm']], NAME = { w: 'Frau', m: 'Mann' }, kind = () => local.get('voice') === 'm' ? 'm' : 'w', setVoice = v => { local.set('voice', v); for (const [id, k] of KINDS) $(id).setAttribute('aria-pressed', v === k); };
+  // Juno's voices: the four German ones a speech recogniser understood without a mistake. pace: below 1 talks faster (she reads slowly).
+  const VO = [{ id: 'w1', name: 'Frau 1', at: 'kerstin/low/de_DE-kerstin-low' }, { id: 'w2', name: 'Frau 2', at: 'eva_k/x_low/de_DE-eva_k-x_low', pace: .75 }, { id: 'm1', name: 'Mann 1', at: 'thorsten/medium/de_DE-thorsten-medium' }, { id: 'm2', name: 'Mann 2', at: 'karlsson/low/de_DE-karlsson-low' }];
+  const voice = () => VO.find(x => x.id === local.get('voice')) || VO[0], kind = () => voice().id[0], spec = x => ({ at: x.at, sid: x.sid, pace: x.pace, keep: VO.map(y => y.at) });
+  const picked = () => { for (const b of $('voL').children) b.setAttribute('aria-pressed', b.dataset.v === voice().id); $('voGo').hidden = local.get('voiceGo') === '1'; }, setVoice = id => { local.set('voice', id); picked(); }, after = () => VO[(VO.indexOf(voice()) + 1) % VO.length].id;
   function start() {
     if (on) return; on = true; mute = false; $('vM').setAttribute('aria-pressed', 'false'); for (const p of B) { p.ox = (Math.random() - .5) * 700; p.oy = (Math.random() - .5) * 900; p.vx = p.vy = 0; } // the pixels fly in
     $('q').blur(); hush(); Speech.unlock(); if (syn) { const u = new SpeechSynthesisUtterance('.'); u.volume = 0; u.lang = 'de-DE'; syn.speak(u); syn.resume?.(); } // iPhones only speak later if a tap started it once
@@ -123,20 +123,21 @@ const Voice = (() => {
   }
   function stop() { if (!on) return; on = false; run++; stopRec(); Speech.deaf(); keep = null; hush(); cancelAnimationFrame(raf); root.classList.remove('vOn'); look(); draw(); }
   addEventListener('DOMContentLoaded', () => {
-    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); if (local.get('voiceSet') !== '5') { local.set('voiceSet', '5'); if (local.get('voice') !== 'm') local.set('voice', 'w'); if (local.get(HAS) !== '1') local.set('voiceAsk', '0'); } // the voices are new: where their model is not on the device yet, its download is offered once more
-    $('vV').onclick = () => { setVoice(kind() === 'w' ? 'm' : 'w'); if (mode === 'think') return void ($('vS').textContent = 'Stimme: ' + NAME[kind()]); stopRec(); hush(); prepare(() => speak(`Stimme: ${NAME[kind()]}.`)); };
-    setVoice(kind()); for (const [id, k] of KINDS) $(id).onclick = () => { setVoice(k); sample1(); };
+    $('mic').onclick = start; $('vOrb').onclick = tap; $('vM').onclick = () => setMute(!mute); if (local.get('voiceSet') !== '6') { local.set('voiceSet', '6'); local.set('voice', local.get('voice') === 'm' ? 'm1' : 'w1'); if (local.get('voiceHas.w') === '1') local.set('voiceGo', '1'); else local.set('voiceAsk', '0'); } // the voices changed: who had agreed to load Juno's voice gets the new one by itself, everyone else is asked once more
+    $('vV').onclick = () => { setVoice(after()); if (mode === 'think') return void ($('vS').textContent = 'Stimme: ' + voice().name); stopRec(); hush(); prepare(() => speak(`Stimme: ${voice().name}.`)); };
+    for (const x of VO) { const b = document.createElement('button'); b.type = 'button'; b.textContent = x.name; b.dataset.v = x.id; b.onclick = () => { setVoice(x.id); sample1(); }; $('voL').append(b); }
+    picked(); $('voGo').onclick = () => { local.set('voiceGo', '1'); picked(); Speech.unlock(); Speech.fetch(spec(voice()), note); };
     const at = e => { const b = $('vC').getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }, O = $('vOrb'); O.onpointerdown = e => { px = at(e); moved = 0; O.setPointerCapture(e.pointerId); }; O.onpointermove = e => { if (!px) return; const n = at(e), dx = n.x - px.x, dy = n.y - px.y; moved += Math.hypot(dx, dy); sy = dx * .006; sx = -dy * .004; px = n; }; O.onpointerup = O.onpointercancel = () => { px = null; }; d().onclose = stop; $('vF').onsubmit = e => { e.preventDefault(); const q = $('vI').value.trim(); if (!q) return; $('vI').value = ''; $('vI').blur(); act(q); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && on) close(d()); }); syn?.getVoices();
   });
   async function chat1(q) {
     const c = command(q); if (!c) return null;
     if (c.go) { setTimeout(() => { if (on) close(d()); go(c.go); }, 700); return 'Mache ich.'; }
-    if (c.voice) { setVoice(c.voice === 'x' ? (kind() === 'w' ? 'm' : 'w') : c.voice); if (!on) sample1(); return `Okay, ich spreche jetzt ${{ w: 'als Frau', m: 'als Mann' }[kind()]}.`; }
+    if (c.voice) { setVoice(c.voice === 'x' ? after() : c.voice === kind() ? voice().id : VO.find(x => x.id[0] === c.voice).id); if (!on) sample1(); else if (local.get('voiceGo') === '1') Speech.fetch(spec(voice()), note); return `Okay, ich spreche jetzt als ${voice().name}.`; }
     if ('dark' in c) { $(c.dark ? 'lookD' : 'lookL').click(); return c.dark ? 'Juno ist jetzt dunkel.' : 'Juno ist jetzt hell.'; }
     const h = new Date().getHours(), out = [`**${h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'}!** Heute ist ${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}.`, Sales.today()];
     if (JunoMail.box()) { await JunoMail.load(); const l = JunoMail.mails.filter(m => !m.auto && !m.seen); out.push(JunoMail.error || (l.length ? `**${l.length} ungelesene ${l.length === 1 ? 'Mail' : 'Mails'}**\n\n${l.slice(0, 5).map(m => `- ${(m.name || m.from).replace(/[*_\[\]`<>#|]/g, '')}: ${m.subject.replace(/[*_\[\]`<>#|]/g, '')}`).join('\n')}` : 'Keine ungelesenen Mails.')); }
     return out.join('\n\n');
   }
-  return { start, chat: chat1, bits, get mode() { return mode; } };
+  return { start, chat: chat1, bits, voices: VO.map(x => ({ id: x.id, ...spec(x) })), get mode() { return mode; } };
 })();

@@ -11,26 +11,27 @@ function earStep(s, rms, ms = 40, busy = false) {
 }
 // </logic8>
 const Speech = (() => {
-  let ctx = null, cur = null, meter = null, w = null, ready = false, loading = false, seq = 0, run = 0, mic = null, tape = null, tick = 0, ears = 0, cutNow = false, said = false, floor = .004; const jobs = new Map(), notes = new Set();
+  let ctx = null, cur = null, meter = null, w = null, ready = '', loading = '', seq = 0, run = 0, mic = null, tape = null, tick = 0, ears = 0, cutNow = false, said = false, floor = .004; const jobs = new Map(), notes = new Set();
   const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('too slow')), ms))]);
   const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch {} }; // as 'playback' it also sounds while the phone's ringer is switched off; 'auto' while the microphone is open
   function unlock() { // a phone lets sound start only from a tap, so every tap that leads to speaking comes through here
     try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); if (!meter) { meter = ctx.createAnalyser(); meter.fftSize = 256; meter.connect(ctx.destination); } } catch {}
   }
-  // the voices, a woman and a man in one model: loaded once (about 100 MB), then kept on the device. note gets the part that is loaded, then true or false
-  function fetchVoice(note) {
-    if (note) notes.add(note); const tell = v => { for (const n of notes) n(v); if (v === true || v === false) notes.clear(); };
-    if (ready) return tell(true); if (loading) return;
+  // a voice ({ at: its model, sid, pace, keep: all models Juno offers }) is loaded once, 60 to 80 MB, then kept on the device. note gets the part that is loaded, then true or false
+  function fetchVoice(v, note) {
+    if (note) notes.add(note); const tell = x => { for (const n of notes) n(x); if (x === true || x === false) notes.clear(); };
+    if (ready === v.at) return tell(true); if (loading === v.at) return;
     try {
-      if (!w) { w = new Worker('say.js?v=3'); w.onerror = () => { const k = loading; w.terminate(); w = null; ready = loading = false; for (const j of jobs.values()) j.no(Error('voice stopped')); jobs.clear(); if (k) tell(false); };
-        w.onmessage = ({ data: m }) => { if (m.type === 'progress') return tell(m.part); if (m.type === 'ready') { ready = true; loading = false; return tell(true); } if (m.load) { loading = false; return tell(false); } const j = jobs.get(m.id); jobs.delete(m.id); m.type === 'sound' ? j?.ok({ pcm: m.pcm, rate: m.rate }) : j?.no(Error(m.message)); }; }
-      loading = true; w.postMessage({ type: 'load' });
-    } catch { loading = false; tell(false); }
+      if (!w) { w = new Worker('say.js?v=4'); w.onerror = () => { const k = loading; w.terminate(); w = null; ready = loading = ''; for (const j of jobs.values()) j.no(Error('voice stopped')); jobs.clear(); if (k) tell(false); };
+        w.onmessage = ({ data: m }) => { if (m.type === 'progress') return tell(m.part); if (m.type === 'ready') { ready = m.at; if (loading === m.at) loading = ''; return loading ? undefined : tell(true); } if (m.load) { loading = ''; return tell(false); } const j = jobs.get(m.id); jobs.delete(m.id); m.type === 'sound' ? j?.ok({ pcm: m.pcm, rate: m.rate }) : j?.no(Error(m.message)); }; }
+      ready = ''; loading = v.at; w.postMessage({ type: 'load', at: v.at, keep: v.keep });
+    } catch { loading = ''; tell(false); }
   }
   // text -> sound; throws where this device cannot do it, and the caller takes the phone's own voice
-  async function make(text, kind) { // kind: 'w' or 'm'
-    if (!ready) throw Error('voice not loaded'); return late(new Promise((ok, no) => { const id = ++seq; jobs.set(id, { ok, no }); w.postMessage({ type: 'say', id, run, kind, text }); }), 30000);
+  async function make(text, v) {
+    if (ready !== v.at) throw Error('voice not loaded'); return late(new Promise((ok, no) => { const id = ++seq; jobs.set(id, { ok, no }); w.postMessage({ type: 'say', id, run, text, at: v.at, sid: v.sid, pace: v.pace }); }), 30000);
   }
+  const sample = async url => { unlock(); const b = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); return play({ pcm: b.getChannelData(0), rate: b.sampleRate }); }; // a recorded sample, through the same way out as Juno's speech: an audio element would break listening on some phones
   async function play(sound) { // resolves when it has been heard
     if (!ctx) throw Error('no sound'); await late(ctx.resume(), 500).catch(() => {}); if (ctx.state !== 'running') throw Error('sound is blocked');
     const b = ctx.createBuffer(1, sound.pcm.length, sound.rate); b.getChannelData(0).set(sound.pcm); const s = cur = ctx.createBufferSource(); s.buffer = b; s.connect(meter); if (!mic) session('playback');
@@ -54,5 +55,5 @@ const Speech = (() => {
   }
   function deaf() { ears++; clearInterval(tick); try { if (tape && tape.state !== 'inactive') tape.stop(); } catch {} tape = null; if (mic) for (const t of mic.getTracks()) t.stop(); mic = null; said = false; }
   const loud = () => { if (!cur) return 0; const a = new Uint8Array(meter.fftSize); meter.getByteTimeDomainData(a); let p = 0; for (const x of a) p = Math.max(p, Math.abs(x - 128)); return p / 128; };
-  return { unlock, fetch: fetchVoice, has: () => ready, make, play, stop, loud, listen, deaf, open: () => !!mic, cut: () => said && (cutNow = true), ears: () => !!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder }; // cut: a tap while someone talks means that was all, send it
+  return { unlock, fetch: fetchVoice, has: v => ready === v.at, make, play, sample, stop, loud, listen, deaf, open: () => !!mic, cut: () => said && (cutNow = true), ears: () => !!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder }; // cut: a tap while someone talks means that was all, send it
 })();
