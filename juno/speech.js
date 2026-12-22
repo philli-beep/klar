@@ -9,27 +9,42 @@ function earStep(s, rms, ms = 40, busy = false) {
   if (!s.talk) { s.on = rms > thr ? s.on + ms : 0; s.wait += ms; if (s.on >= (busy ? 280 : 120)) { s.talk = true; s.quiet = 0; s.long = s.on; return 'start'; } if (s.wait >= (busy ? 3000 : 12000)) { s.wait = 0; return 'fresh'; } return ''; }
   s.long += ms; s.quiet = rms > thr * .7 ? 0 : s.quiet + ms; return s.quiet >= 650 || s.long >= 25000 ? 'end' : '';
 }
+// Numbers as German words: the natural voice reads letters well and digits badly, and a price must not be said wrong.
+function numWord(n) { // a whole number from 0 up to 999 999 999 999
+  const U = ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn'], T = ['', '', 'zwanzig', 'dreißig', 'vierzig', 'fünfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'];
+  const k = x => (x >= 100 ? U[Math.floor(x / 100)] + 'hundert' : '') + (x % 100 < 20 ? (x % 100 ? U[x % 100] : '') : (x % 10 ? U[x % 10] + 'und' : '') + T[Math.floor(x % 100 / 10)]); // below a thousand
+  if (n < 1) return 'null'; const big = (x, one, many) => x ? (x === 1 ? 'eine ' + one : k(x) + ' ' + many) + ' ' : '', th = Math.floor(n / 1e3) % 1e3, r = n % 1e3;
+  return (big(Math.floor(n / 1e9), 'Milliarde', 'Milliarden') + big(Math.floor(n / 1e6) % 1e3, 'Million', 'Millionen') + (th ? k(th) + 'tausend' : '') + (r ? k(r) + (r % 100 === 1 ? 's' : '') : '')).trim();
+}
+function numWords(t) { // every number in a text; a long row of digits (a phone or order number) is read digit by digit
+  const D = ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'], digits = s => [...s].map(d => D[d]).join(' ');
+  return t.replace(/(\d{1,2}):(\d{2})(?!\d)/g, (_, h, m) => `${+h} Uhr${+m ? ' ' + +m : ''}`).replace(/\d+(?:,\d+)?/g, (x, i, all) => { const [a, b] = x.split(','); if (a.length > 12 || a.length > 1 && a[0] === '0') return digits(a) + (b ? ' Komma ' + digits(b) : '');
+    const w = numWord(+a), one = +a === 1 && !b && /^ ?(Euro|Cent|Prozent|Uhr|Stück|Mal|Kilo|Meter|Liter|Jahr|Tag|Monat)\b/.test(all.slice(i + x.length)); return (one ? 'ein' : w) + (b ? ' Komma ' + digits(b) : ''); });
+}
 // </logic8>
 const Speech = (() => {
-  let ctx = null, cur = null, meter = null, w = null, ready = '', loading = '', seq = 0, run = 0, mic = null, tape = null, tick = 0, ears = 0, cutNow = false, said = false, floor = .004; const jobs = new Map(), notes = new Set();
+  let ctx = null, cur = null, meter = null, w = null, eng = '', why = '', late1 = 0, ready = '', loading = '', seq = 0, run = 0, mic = null, tape = null, tick = 0, ears = 0, cutNow = false, said = false, floor = .004; const jobs = new Map(), notes = new Set();
   const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('too slow')), ms))]);
   const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch {} }; // as 'playback' it also sounds while the phone's ringer is switched off; 'auto' while the microphone is open
   function unlock() { // a phone lets sound start only from a tap, so every tap that leads to speaking comes through here
     try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); if (!meter) { meter = ctx.createAnalyser(); meter.fftSize = 256; meter.connect(ctx.destination); } } catch {}
   }
-  // a voice ({ at: its model, sid, pace, keep: all models Juno offers }) is loaded once, 60 to 80 MB, then kept on the device. note gets the part that is loaded, then true or false
+  // a voice ({ at: its model, sid, pace, keep: all small models Juno offers; st: its style, for a natural voice }) is loaded once and then kept on the device. note gets the part that is loaded, then true or false.
+  // A natural voice is large: where it is slower than speech itself, or the page died the last time it was put into memory, it is not used (why() says which) and the caller takes a small one.
+  const TRY = 'juno.voiceTry', drop = () => { clearTimeout(late1); w?.terminate(); w = null; ready = loading = ''; for (const j of jobs.values()) j.no(Error('voice stopped')); jobs.clear(); };
   function fetchVoice(v, note) {
-    if (note) notes.add(note); const tell = x => { for (const n of notes) n(x); if (x === true || x === false) notes.clear(); };
-    if (ready === v.at) return tell(true); if (loading === v.at) return;
+    if (note) notes.add(note); const tell = x => { for (const n of notes) n(x); if (x === true || x === false) notes.clear(); }, e = v.st ? 'st' : 'p';
+    if (ready === v.at) return tell(true); if (loading === v.at) return; if (w && eng !== e) drop(); // the other engine gives its memory back first
+    if (v.st && localStorage.getItem(TRY)) { why = 'crash'; return tell(false); }
     try {
-      if (!w) { w = new Worker('say.js?v=4'); w.onerror = () => { const k = loading; w.terminate(); w = null; ready = loading = ''; for (const j of jobs.values()) j.no(Error('voice stopped')); jobs.clear(); if (k) tell(false); };
-        w.onmessage = ({ data: m }) => { if (m.type === 'progress') return tell(m.part); if (m.type === 'ready') { ready = m.at; if (loading === m.at) loading = ''; return loading ? undefined : tell(true); } if (m.load) { loading = ''; return tell(false); } const j = jobs.get(m.id); jobs.delete(m.id); m.type === 'sound' ? j?.ok({ pcm: m.pcm, rate: m.rate }) : j?.no(Error(m.message)); }; }
-      ready = ''; loading = v.at; w.postMessage({ type: 'load', at: v.at, keep: v.keep });
+      if (!w) { eng = e; w = new Worker('say.js?v=5' + (v.st ? '&e=st' : '')); w.onerror = () => { const k = loading; why = 'load'; localStorage.removeItem(TRY); w.terminate(); w = null; ready = loading = ''; for (const j of jobs.values()) j.no(Error('voice stopped')); jobs.clear(); if (k) tell(false); };
+        w.onmessage = ({ data: m }) => { if (m.type === 'progress') { if (m.risky) { localStorage.setItem(TRY, '1'); late1 = setTimeout(() => { if (!loading) return; why = 'slow'; localStorage.removeItem(TRY); drop(); tell(false); }, 120000); } return tell(m.part); } clearTimeout(late1); if (m.type === 'ready') { localStorage.removeItem(TRY); if (m.rtf > 1) { why = 'slow'; drop(); return tell(false); } ready = m.at; if (loading === m.at) loading = ''; return loading ? undefined : tell(true); } if (m.load) { why = 'load'; localStorage.removeItem(TRY); loading = ''; return tell(false); } const j = jobs.get(m.id); jobs.delete(m.id); m.type === 'sound' ? j?.ok({ pcm: m.pcm, rate: m.rate }) : j?.no(Error(m.message)); }; }
+      ready = ''; loading = v.at; w.postMessage({ type: 'load', at: v.at, keep: v.keep, style: v.st });
     } catch { loading = ''; tell(false); }
   }
   // text -> sound; throws where this device cannot do it, and the caller takes the phone's own voice
   async function make(text, v) {
-    if (ready !== v.at) throw Error('voice not loaded'); return late(new Promise((ok, no) => { const id = ++seq; jobs.set(id, { ok, no }); w.postMessage({ type: 'say', id, run, text, at: v.at, sid: v.sid, pace: v.pace }); }), 30000);
+    if (ready !== v.at) throw Error('voice not loaded'); return late(new Promise((ok, no) => { const id = ++seq; jobs.set(id, { ok, no }); w.postMessage({ type: 'say', id, run, text: v.st ? numWords(text) : text, at: v.at, sid: v.sid, pace: v.pace, style: v.st }); }), 30000);
   }
   const sample = async url => { unlock(); const b = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); return play({ pcm: b.getChannelData(0), rate: b.sampleRate }); }; // a recorded sample, through the same way out as Juno's speech: an audio element would break listening on some phones
   async function play(sound) { // resolves when it has been heard
@@ -55,5 +70,5 @@ const Speech = (() => {
   }
   function deaf() { ears++; clearInterval(tick); try { if (tape && tape.state !== 'inactive') tape.stop(); } catch {} tape = null; if (mic) for (const t of mic.getTracks()) t.stop(); mic = null; said = false; }
   const loud = () => { if (!cur) return 0; const a = new Uint8Array(meter.fftSize); meter.getByteTimeDomainData(a); let p = 0; for (const x of a) p = Math.max(p, Math.abs(x - 128)); return p / 128; };
-  return { unlock, fetch: fetchVoice, has: v => ready === v.at, make, play, sample, stop, loud, listen, deaf, open: () => !!mic, cut: () => said && (cutNow = true), ears: () => !!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder }; // cut: a tap while someone talks means that was all, send it
+  return { unlock, fetch: fetchVoice, has: v => ready === v.at, why: () => why, retry: () => localStorage.removeItem(TRY), make, play, sample, stop, loud, listen, deaf, open: () => !!mic, cut: () => said && (cutNow = true), ears: () => !!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder }; // cut: a tap while someone talks means that was all, send it
 })();
