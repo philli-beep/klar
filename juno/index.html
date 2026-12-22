@@ -1483,15 +1483,16 @@ hot?.snapshot?.(() => ({ q: $('q').value, chatId })); hot?.ready?.(d => { if (d?
 addEventListener('claude:export', e => e.detail.setRows('#fileList', all('file').map(f => ({ Titel: f.title, Art: KIND[f.type], Kunde: get(f.cust)?.title || '', Inhalt: f.data }))));
 markMode(); go('chat');
 // ---- updates: a newer version on the server replaces this one by itself, unless something is open or half typed. An iPhone keeps an app that was only put aside alive for days.
-const BUILD = 'b9db909e50';
+const BUILD = '53b6b2902e';
 let checked = Date.now();
-async function update() {
-  if (document.hidden || Date.now() - checked < 60000 || ctl || $('q').value.trim() || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;
+async function update(back) { // back: someone just came back to Juno
+  const talk = $('voice').open; // the talk screen stays open for hours on a phone: a new version is taken on coming back or when it closes, never in the middle of a talk
+  if (document.hidden || Date.now() - checked < 60000 || ctl || $('q').value.trim() || document.querySelector('dialog[open]:not(#voice)') || talk && (back !== true || /think|speak/.test(Voice.mode)) || document.activeElement?.matches('input,textarea,select')) return;
   checked = Date.now();
   try { const m = /const BUILD = '(\w+)'/.exec(await (await fetch('./', { cache: 'no-store' })).text()); if (m && m[1] !== BUILD && Date.now() - (Number(local.get('fresh')) || 0) > 300000) { local.set('fresh', String(Date.now())); location.reload(); } } catch {} // at most once in five minutes, should the server hand out two versions for a while
 }
-document.addEventListener('visibilitychange', update); addEventListener('pageshow', e => e.persisted && update());
-setTimeout(() => { checked = 0; update(); }, 5000); setInterval(update, 300000); // also right after the start, should the phone have opened a stored copy, and while Juno stays open
+document.addEventListener('visibilitychange', () => update(true)); addEventListener('pageshow', e => e.persisted && update(true)); $('voice').addEventListener('close', () => { checked = 0; update(); });
+setTimeout(() => { checked = 0; update(); }, 5000); setInterval(() => update(), 300000); // also right after the start, should the phone have opened a stored copy, and while Juno stays open
 $('ver').textContent = 'Version ' + BUILD.slice(0, 6);
 if (local.get('build') !== BUILD) { if (local.get('build') || local.get('auth')) setTimeout(() => toast(`Juno wurde aktualisiert. Version ${BUILD.slice(0, 6)}.`), 2200); local.set('build', BUILD); } // so that everyone sees a new version has arrived
 </script>
